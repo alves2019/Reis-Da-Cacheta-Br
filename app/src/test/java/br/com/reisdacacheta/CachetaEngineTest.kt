@@ -117,6 +117,7 @@ class CachetaEngineTest {
     fun nineCardWinDeductsOnePointAndStartsNextRoundWithScores() {
         val initial = CachetaEngine.newGame(5)
         val winningHand = listOf(
+            card(99, 4, Suit.OUROS),
             card(1, 1, Suit.COPAS), card(2, 2, Suit.COPAS), card(3, 3, Suit.COPAS),
             card(4, 5, Suit.OUROS), card(5, 5, Suit.COPAS), card(6, 5, Suit.ESPADAS),
             card(7, 9, Suit.PAUS), card(8, 10, Suit.PAUS), card(9, 11, Suit.PAUS)
