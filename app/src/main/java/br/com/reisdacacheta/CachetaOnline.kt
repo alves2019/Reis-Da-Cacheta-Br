@@ -11,7 +11,8 @@ import java.net.URL
 data class CachetaAuthSession(
     var accessToken: String,
     var refreshToken: String?,
-    val userId: String
+    val userId: String,
+    var onTokensRefreshed: ((CachetaAuthSession) -> Unit)? = null
 )
 
 /**
@@ -104,6 +105,7 @@ object CachetaOnline {
         val access = result.optString("access_token").takeIf { it.isNotBlank() } ?: return false
         session.accessToken = access
         session.refreshToken = result.optString("refresh_token").takeIf { it.isNotBlank() } ?: refresh
+        session.onTokensRefreshed?.invoke(session)
         return true
     }
 
