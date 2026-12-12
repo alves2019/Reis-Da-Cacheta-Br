@@ -80,4 +80,37 @@ class CachetaEngineTest {
         val drawn = CachetaEngine.drawStock(initial)
         assertEquals(drawn, CachetaEngine.discard(drawn, -999))
     }
+    @Test
+    fun recognizesTenCardBatidaAndDeclaresItOnlyOnAValidTurn() {
+        val validHand = listOf(
+            card(1, 1, Suit.COPAS), card(2, 2, Suit.COPAS), card(3, 3, Suit.COPAS),
+            card(4, 5, Suit.OUROS), card(5, 5, Suit.COPAS), card(6, 5, Suit.ESPADAS),
+            card(7, 9, Suit.PAUS), card(8, 10, Suit.PAUS), card(9, 11, Suit.PAUS),
+            card(10, 12, Suit.PAUS)
+        )
+        assertTrue(CachetaEngine.isCacheta(validHand))
+        val initial = CachetaEngine.newGame()
+        val state = initial.copy(
+            players = initial.players.toMutableList().also { it[0] = it[0].copy(hand = validHand) },
+            mustDiscard = true
+        )
+        val won = CachetaEngine.batWithTen(state)
+        assertTrue(won.finished)
+        assertFalse(won.mustDiscard)
+        assertTrue(won.message.contains("10 CARTAS"))
+    }
+
+    @Test
+    fun tenCardBatidaIsRejectedWhenHandIsInvalidOrItIsNotPlayersTurn() {
+        val initial = CachetaEngine.newGame()
+        val invalidHand = initial.players[0].hand + card(999, 7, Suit.OUROS)
+        val invalidTurn = initial.copy(
+            players = initial.players.toMutableList().also { it[0] = it[0].copy(hand = invalidHand) },
+            mustDiscard = true
+        )
+        assertEquals(invalidTurn, CachetaEngine.batWithTen(invalidTurn))
+        val validButNotTurn = initial.copy(mustDiscard = false)
+        assertEquals(validButNotTurn, CachetaEngine.batWithTen(validButNotTurn))
+    }
+
 }
