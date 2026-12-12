@@ -185,9 +185,16 @@ private fun OnlinePanel() {
                     CachetaOnline.setReady(session!!,roomId!!,true); status="Você está pronto. Aguarde os demais."
                 }
             },modifier=Modifier.fillMaxWidth()) { Text("ESTOU PRONTO") }
-            OutlinedButton(enabled=!busy,onClick={
+            val canStartGame = lobbyState?.optJSONArray("players")?.let { players ->
+                (0 until players.length()).any { index ->
+                    val player = players.optJSONObject(index)
+                    player?.optString("userId") == session?.userId && player.optBoolean("isOwner")
+                }
+            } == true
+            OutlinedButton(enabled=!busy && canStartGame,onClick={
                 launchTask("Iniciando partida...") {
-                    CachetaOnline.startGame(session!!,roomId!!); status="Partida iniciada. Atualize o estado."
+                    CachetaOnline.startGame(session!!,roomId!!); status="Partida iniciada."
+                    onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
                 }
             },modifier=Modifier.fillMaxWidth()) { Text("INICIAR PARTIDA (DONO)") }
             OutlinedButton(enabled=!busy,onClick={
