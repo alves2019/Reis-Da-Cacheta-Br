@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private val Felt = Color(0xFF082B23)
 private val Table = Color(0xFF124638)
@@ -88,6 +89,29 @@ private fun OnlinePanel() {
         scope.launch {
             try { task() } catch (e: Exception) { status = e.message ?: "Falha na conexão." }
             busy = false
+        }
+    }
+
+    // Mantém lobby e partida sincronizados sem exigir que o jogador aperte atualizar.
+    LaunchedEffect(session, roomId) {
+        while (session != null && roomId != null) {
+            delay(2500)
+            if (!busy) {
+                try {
+                    val currentSession = session ?: continue
+                    val currentRoom = roomId ?: continue
+                    val latestLobby = CachetaOnline.roomState(currentSession, currentRoom)
+                    lobbyState = latestLobby
+                    roomCode = latestLobby.optJSONObject("room")?.optString("code")?.takeIf { it.isNotBlank() }
+                    val roomStatus = latestLobby.optJSONObject("room")?.optString("status")
+                    if (roomStatus == "playing") {
+                        val latestGame = CachetaOnline.myState(currentSession, currentRoom).optJSONObject("state")
+                        if (latestGame != null) onlineState = latestGame
+                    }
+                } catch (_: Exception) {
+                    // Falhas transitórias não encerram a sala; a próxima tentativa reconecta.
+                }
+            }
         }
     }
     Column(Modifier.fillMaxWidth().background(Table, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
