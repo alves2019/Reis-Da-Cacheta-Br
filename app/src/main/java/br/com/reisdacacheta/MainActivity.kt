@@ -34,14 +34,23 @@ class MainActivity : ComponentActivity() {
 private fun CachetaApp() {
     var game by remember { mutableStateOf<GameState?>(null) }
     var showRules by remember { mutableStateOf(false) }
+    var targetPoints by remember { mutableStateOf(5) }
     Surface(Modifier.fillMaxSize(), color=Felt) {
         if (game == null) {
             Column(Modifier.fillMaxSize().padding(26.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
                 Text("♛", color=Gold, fontSize=72.sp)
                 Text("REIS DA CACHETA", color=Gold, fontSize=29.sp, fontWeight=FontWeight.Black)
                 Text("A mesa é sua.", color=Cream, fontSize=16.sp)
-                Spacer(Modifier.height(42.dp))
-                Button(onClick={game=CachetaEngine.newGame(5)}, modifier=Modifier.fillMaxWidth().height(54.dp), colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt), shape=RoundedCornerShape(14.dp)) { Text("JOGAR AGORA", fontWeight=FontWeight.Black) }
+                Spacer(Modifier.height(24.dp))
+                Text("ESCOLHA A PARTIDA", color=Cream, fontSize=12.sp, fontWeight=FontWeight.Bold)
+                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    listOf(5, 7).forEach { target ->
+                        if (targetPoints == target) Button(onClick={targetPoints=target}, colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt)) { Text("$target PONTOS") }
+                        else OutlinedButton(onClick={targetPoints=target}) { Text("$target PONTOS", color=Cream) }
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+                Button(onClick={game=CachetaEngine.newGame(targetPoints)}, modifier=Modifier.fillMaxWidth().height(54.dp), colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt), shape=RoundedCornerShape(14.dp)) { Text("JOGAR AGORA", fontWeight=FontWeight.Black) }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick={showRules=true}, modifier=Modifier.fillMaxWidth()) { Text("COMO JOGAR", color=Cream) }
                 Spacer(Modifier.height(20.dp))
