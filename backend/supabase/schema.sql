@@ -206,16 +206,22 @@ grant execute on function public.cacheta_player_state(uuid,uuid) to service_role
 create or replace function public.cacheta_next_turn_seat(p_room_id uuid,p_current_seat integer)
 returns integer language plpgsql stable security definer set search_path=public
 as $$
-declare v_next integer;
+declare v_next integer; v_scores jsonb;
 begin
-  select min(seat) into v_next from public.room_players
-    where room_id=p_room_id and seat>p_current_seat;
+  select state->'scores' into v_scores from public.game_sessions where room_id=p_room_id;
+  select min(rp.seat) into v_next
+    from public.room_players rp
+    where rp.room_id=p_room_id and rp.seat>p_current_seat
+      and coalesce((v_scores->>rp.user_id::text)::integer,0)>0;
   if v_next is null then
-    select min(seat) into v_next from public.room_players where room_id=p_room_id;
+    select min(rp.seat) into v_next
+      from public.room_players rp
+      where rp.room_id=p_room_id
+        and coalesce((v_scores->>rp.user_id::text)::integer,0)>0;
   end if;
-  if v_next is null then raise exception 'room_has_no_players'; end if;
+  if v_next is null then raise exception 'room_has_no_active_players'; end if;
   return v_next;
-end $$;
+end $;
 revoke all on function public.cacheta_next_turn_seat(uuid,integer) from public,anon,authenticated;
 grant execute on function public.cacheta_next_turn_seat(uuid,integer) to service_role;
 
@@ -445,3 +451,94 @@ begin
 end $$;
 revoke all on function public.cacheta_bat_ten(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.cacheta_bat_ten(uuid,uuid) to service_role;
+
+
+-- Start the next round without restoring eliminated players or resetting scores.
+create or replace function public.cacheta_next_round(p_room_id uuid,p_actor uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare
+  v_room public.rooms%rowtype;
+  v_session public.game_sessions%rowtype;
+  v_player record;
+  v_active_count integer;
+  v_deck jsonb;
+  v_hands jsonb := '{}'::jsonb;
+  v_hand jsonb;
+  v_scores jsonb;
+  v_first_seat integer;
+  v_player_count integer;
+  v_revision bigint;
+  v_round integer;
+begin
+  select * into v_room from public.rooms where id=p_room_id for update;
+  if not found then raise exception 'room_not_found'; end if;
+  if v_room.owner_id<>p_actor then raise exception 'only_owner_can_start_next_round'; end if;
+  select * into v_session from public.game_sessions where room_id=p_room_id for update;
+  if not found or v_session.state->>'phase'<>'round_finished' then
+    raise exception 'round_not_ready';
+  end if;
+  v_scores:=coalesce(v_session.state->'scores','{}'::jsonb);
+  select count(*) into v_active_count from public.room_players rp
+    where rp.room_id=p_room_id and coalesce((v_scores->>rp.user_id::text)::integer,0)>0;
+  if v_active_count<=1 then
+    update public.game_sessions set state=state || jsonb_build_object('phase','finished'),
+      revision=revision+1,updated_at=now() where room_id=p_room_id returning revision into v_revision;
+    update public.rooms set status='finished' where id=p_room_id;
+    return jsonb_build_object('phase','finished','revision',v_revision);
+  end if;
+  select min(rp.seat) into v_first_seat from public.room_players rp
+    where rp.room_id=p_room_id and coalesce((v_scores->>rp.user_id::text)::integer,0)>0;
+  select jsonb_agg(card order by random()) into v_deck
+  from (
+    select jsonb_build_object('id',((copy_no-1)*54+(suit_no-1)*13+rank_no-1),
+      'rank',rank_no,'suit',suit_no,'joker',false) as card
+    from generate_series(1,2) copy_no cross join generate_series(1,4) suit_no cross join generate_series(1,13) rank_no
+    union all
+    select jsonb_build_object('id',(copy_no-1)*54+52+joker_no,'rank',0,'suit',0,'joker',true)
+    from generate_series(1,2) copy_no cross join generate_series(0,1) joker_no
+  ) deck_cards;
+  select count(*) into v_player_count from public.room_players rp
+    where rp.room_id=p_room_id and coalesce((v_scores->>rp.user_id::text)::integer,0)>0;
+  for v_player in
+    select user_id,seat from public.room_players rp
+    where rp.room_id=p_room_id and coalesce((v_scores->>rp.user_id::text)::integer,0)>0
+    order by seat
+  loop
+    select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_hand
+      from jsonb_array_elements(v_deck) with ordinality x(value,ord)
+      where ord > (row_number() over ()) * 9;
+  end loop;
+  -- Deal in seat order; eliminated seats receive no cards.
+  v_hands:='{}'::jsonb;
+  for v_player in
+    select user_id,seat,row_number() over(order by seat) as deal_no
+    from public.room_players rp
+    where rp.room_id=p_room_id and coalesce((v_scores->>rp.user_id::text)::integer,0)>0
+    order by seat
+  loop
+    select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_hand
+      from jsonb_array_elements(v_deck) with ordinality x(value,ord)
+      where ord > (v_player.deal_no-1)*9 and ord <= v_player.deal_no*9;
+    v_hands:=jsonb_set(v_hands,array[v_player.user_id::text],v_hand,true);
+  end loop;
+  v_round:=coalesce((v_session.state->>'round')::integer,1)+1;
+  update public.game_sessions set state=jsonb_build_object(
+    'phase','playing',
+    'players',(select jsonb_agg(jsonb_build_object('userId',rp.user_id,'seat',rp.seat) order by rp.seat)
+      from public.room_players rp where rp.room_id=p_room_id
+        and coalesce((v_scores->>rp.user_id::text)::integer,0)>0),
+    'hands',v_hands,
+    'stock',(select coalesce(jsonb_agg(value order by ord),'[]'::jsonb)
+      from jsonb_array_elements(v_deck) with ordinality x(value,ord) where ord>v_player_count*9+1),
+    'discard',(select jsonb_build_array(value) from jsonb_array_elements(v_deck) with ordinality x(value,ord) where ord=v_player_count*9+1),
+    'turnSeat',v_first_seat,'targetPoints',v_room.target_points,'round',v_round,
+    'scores',v_scores,'mustDiscard',false
+  ),revision=revision+1,updated_at=now() where room_id=p_room_id returning revision into v_revision;
+  insert into public.game_events(room_id,revision,actor_id,event_type,public_payload)
+    values(p_room_id,v_revision,p_actor,'next_round_started',
+      jsonb_build_object('round',v_round,'activePlayers',v_active_count,'turnSeat',v_first_seat));
+  return jsonb_build_object('phase','playing','revision',v_revision,'round',v_round,'turnSeat',v_first_seat);
+end $$;
+revoke all on function public.cacheta_next_round(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.cacheta_next_round(uuid,uuid) to service_role;
