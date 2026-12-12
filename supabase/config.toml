@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "cacheta-api": {
+      "verify_jwt": false
+    }
+  }
+}
