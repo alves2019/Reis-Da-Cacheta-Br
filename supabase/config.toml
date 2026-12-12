@@ -1,7 +1,4 @@
-{
-  "functions": {
-    "cacheta-api": {
-      "verify_jwt": false
-    }
-  }
-}
+project_id = "reis-da-cacheta"
+
+[functions.cacheta-api]
+verify_jwt = false
