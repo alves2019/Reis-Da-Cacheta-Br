@@ -139,6 +139,7 @@ declare
   v_room public.rooms%rowtype;
   v_players jsonb;
   v_player_count integer;
+  v_first_seat integer;
   v_deck jsonb;
   v_hands jsonb := '{}'::jsonb;
   v_hand jsonb;
@@ -152,6 +153,7 @@ begin
   select jsonb_agg(jsonb_build_object('userId',user_id,'seat',seat) order by seat), count(*)
     into v_players,v_player_count from public.room_players where room_id=p_room_id;
   if v_player_count < 2 then raise exception 'minimum_two_players'; end if;
+  select min(seat) into v_first_seat from public.room_players where room_id=p_room_id;
   if exists(select 1 from public.room_players where room_id=p_room_id and not ready and user_id<>p_actor) then
     raise exception 'players_not_ready';
   end if;
@@ -178,7 +180,7 @@ begin
     'phase','playing','players',v_players,'hands',v_hands,
     'stock',(select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) from jsonb_array_elements(v_deck) with ordinality x(value,ord) where ord > v_player_count*9+1),
     'discard',(select jsonb_build_array(value) from jsonb_array_elements(v_deck) with ordinality x(value,ord) where ord=v_player_count*9+1),
-    'turnSeat',0,'targetPoints',v_room.target_points,'round',1,
+    'turnSeat',v_first_seat,'targetPoints',v_room.target_points,'round',1,
     'scores',(select jsonb_object_agg(user_id::text,v_room.target_points) from public.room_players where room_id=p_room_id)
   ),revision=revision+1,updated_at=now() where room_id=p_room_id returning revision into v_revision;
   update public.rooms set status='playing' where id=p_room_id;
