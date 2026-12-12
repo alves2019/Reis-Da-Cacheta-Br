@@ -67,6 +67,9 @@ object CachetaOnline {
     suspend fun batTen(session: CachetaAuthSession, roomId: String): JSONObject =
         call(session, JSONObject().put("action", "bat_ten").put("roomId", roomId))
 
+    suspend fun nextRound(session: CachetaAuthSession, roomId: String): JSONObject =
+        call(session, JSONObject().put("action", "next_round").put("roomId", roomId))
+
     suspend fun gameAction(
         session: CachetaAuthSession,
         roomId: String,
