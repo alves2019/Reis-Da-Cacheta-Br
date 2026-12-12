@@ -109,6 +109,11 @@ private fun OnlinePanel() {
     }
     var roomId by remember { mutableStateOf<String?>(null) }
     var roomsList by remember { mutableStateOf(org.json.JSONArray()) }
+    var clubName by remember { mutableStateOf("") }
+    var clubsList by remember { mutableStateOf(org.json.JSONArray()) }
+    var tournamentTitle by remember { mutableStateOf("") }
+    var tournamentsList by remember { mutableStateOf(org.json.JSONArray()) }
+    var rankingList by remember { mutableStateOf(org.json.JSONArray()) }
     var roomCode by remember { mutableStateOf<String?>(null) }
     var onlineState by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var lobbyState by remember { mutableStateOf<org.json.JSONObject?>(null) }
@@ -210,6 +215,84 @@ private fun OnlinePanel() {
                     }
                     Spacer(Modifier.height(6.dp))
                 }
+            }
+            Divider(color=Color(0xFFB51224), thickness=1.dp)
+            Text("COMUNIDADE DOS REIS",color=Color.White,fontWeight=FontWeight.Black,fontSize=15.sp)
+            Text("Clubes, torneios e classificação dos jogadores",color=Cream,fontSize=11.sp)
+            OutlinedTextField(value=clubName,onValueChange={clubName=it},label={Text("Nome do clube")},singleLine=true,modifier=Modifier.fillMaxWidth())
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Button(enabled=!busy && clubName.trim().length>=3,onClick={
+                    launchTask("Criando clube...") {
+                        CachetaOnline.createClub(session!!,clubName.trim())
+                        clubName=""
+                        clubsList=CachetaOnline.listClubs(session!!).optJSONArray("clubs") ?: org.json.JSONArray()
+                        status="Clube criado."
+                    }
+                },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB51224))) { Text("CRIAR CLUBE") }
+                OutlinedButton(enabled=!busy,onClick={
+                    launchTask("Carregando clubes...") {
+                        clubsList=CachetaOnline.listClubs(session!!).optJSONArray("clubs") ?: org.json.JSONArray()
+                        status="Clubes atualizados."
+                    }
+                }) { Text("VER CLUBES") }
+            }
+            if(clubsList.length()>0) {
+                Text("CLUBES PÚBLICOS",color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                for(i in 0 until clubsList.length()) {
+                    val club=clubsList.optJSONObject(i) ?: continue
+                    Text("♟ "+club.optString("name")+" • "+club.optString("description"),color=Cream,fontSize=11.sp)
+                }
+            }
+            Divider(color=Color(0xFF555555), thickness=1.dp)
+            OutlinedTextField(value=tournamentTitle,onValueChange={tournamentTitle=it},label={Text("Nome do torneio")},singleLine=true,modifier=Modifier.fillMaxWidth())
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Button(enabled=!busy && tournamentTitle.trim().length>=3,onClick={
+                    launchTask("Criando torneio...") {
+                        CachetaOnline.createTournament(session!!,tournamentTitle.trim())
+                        tournamentTitle=""
+                        tournamentsList=CachetaOnline.listTournaments(session!!).optJSONArray("tournaments") ?: org.json.JSONArray()
+                        status="Torneio criado."
+                    }
+                },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB51224))) { Text("CRIAR TORNEIO") }
+                OutlinedButton(enabled=!busy,onClick={
+                    launchTask("Carregando torneios...") {
+                        tournamentsList=CachetaOnline.listTournaments(session!!).optJSONArray("tournaments") ?: org.json.JSONArray()
+                        status="Torneios atualizados."
+                    }
+                }) { Text("VER TORNEIOS") }
+            }
+            if(tournamentsList.length()>0) {
+                Text("TORNEIOS ABERTOS",color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                for(i in 0 until tournamentsList.length()) {
+                    val tournament=tournamentsList.optJSONObject(i) ?: continue
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tournament.optString("title"),color=Color.White,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                            Text(tournament.optString("status")+" • até "+tournament.optInt("max_players")+" jogadores",color=Cream,fontSize=10.sp)
+                        }
+                        TextButton(enabled=!busy,onClick={
+                            launchTask("Inscrevendo no torneio...") {
+                                CachetaOnline.joinTournament(session!!,tournament.optString("id"))
+                                status="Inscrição realizada."
+                                tournamentsList=CachetaOnline.listTournaments(session!!).optJSONArray("tournaments") ?: org.json.JSONArray()
+                            }
+                        }) { Text("PARTICIPAR",color=Color(0xFFFFDDE1),fontSize=10.sp) }
+                    }
+                }
+            }
+            Divider(color=Color(0xFF555555), thickness=1.dp)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                Text("RANKING DOS REIS",color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                TextButton(enabled=!busy,onClick={
+                    launchTask("Carregando ranking...") {
+                        rankingList=CachetaOnline.leaderboard(session!!).optJSONArray("ranking") ?: org.json.JSONArray()
+                        status="Ranking atualizado."
+                    }
+                }) { Text("ATUALIZAR",color=Color(0xFFFFDDE1)) }
+            }
+            for(i in 0 until rankingList.length()) {
+                val player=rankingList.optJSONObject(i) ?: continue
+                Text((i+1).toString()+"º  "+player.optString("user_id").take(8)+" • "+player.optInt("games_won")+" vitórias / "+player.optInt("games_played")+" partidas",color=Cream,fontSize=11.sp)
             }
             TextButton(onClick={CachetaSessionStore.clear(context);session=null;status="Sessão encerrada."}) { Text("SAIR DA CONTA",color=Cream) }
         } else {
