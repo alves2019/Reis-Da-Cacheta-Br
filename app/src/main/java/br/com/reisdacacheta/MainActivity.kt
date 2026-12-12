@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,12 +71,22 @@ private fun CachetaApp() {
 @Composable
 private fun OnlinePanel() {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("Mesa dos Reis") }
     var target by remember { mutableStateOf(5) }
-    var session by remember { mutableStateOf<CachetaAuthSession?>(null) }
+    var session by remember {
+        mutableStateOf(CachetaSessionStore.load(context)?.also { restored ->
+            restored.onTokensRefreshed = { updated -> CachetaSessionStore.save(context, updated) }
+        })
+    }
+    fun saveSession(value: CachetaAuthSession) {
+        value.onTokensRefreshed = { updated -> CachetaSessionStore.save(context, updated) }
+        CachetaSessionStore.save(context, value)
+        session = value
+    }
     var roomId by remember { mutableStateOf<String?>(null) }
     var roomCode by remember { mutableStateOf<String?>(null) }
     var onlineState by remember { mutableStateOf<org.json.JSONObject?>(null) }
@@ -124,13 +135,13 @@ private fun OnlinePanel() {
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Button(enabled=!busy && email.isNotBlank() && password.length>=6,onClick={
                     launchTask("Entrando...") {
-                        session=CachetaOnline.signIn(email,password); status="Login realizado."
+                        saveSession(CachetaOnline.signIn(email,password)); status="Login realizado."
                     }
                 }) { Text("ENTRAR") }
                 OutlinedButton(enabled=!busy && email.isNotBlank() && password.length>=6,onClick={
                     launchTask("Criando conta...") {
                         val created=CachetaOnline.signUp(email,password)
-                        if (created != null) { session=created; status="Conta criada e conectada." }
+                        if (created != null) { saveSession(created); status="Conta criada e conectada." }
                         else status="Conta criada. Confirme o e-mail e depois entre."
                     }
                 }) { Text("CADASTRAR") }
@@ -159,7 +170,7 @@ private fun OnlinePanel() {
                     status=if(roomId!=null) "Você entrou na mesa." else "Código não reconhecido."
                 }
             },modifier=Modifier.fillMaxWidth()) { Text("ENTRAR COM CÓDIGO") }
-            TextButton(onClick={session=null;status="Sessão encerrada."}) { Text("SAIR DA CONTA",color=Cream) }
+            TextButton(onClick={CachetaSessionStore.clear(context);session=null;status="Sessão encerrada."}) { Text("SAIR DA CONTA",color=Cream) }
         } else {
             Text("MESA ONLINE",color=Gold,fontWeight=FontWeight.Bold)
             roomCode?.let { Text("CÓDIGO: "+it,color=Cream,fontSize=24.sp,fontWeight=FontWeight.Black) }
