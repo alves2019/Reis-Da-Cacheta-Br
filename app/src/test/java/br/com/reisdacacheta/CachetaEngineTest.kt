@@ -155,5 +155,17 @@ class CachetaEngineTest {
         assertTrue(result.matchFinished)
         assertTrue(result.message.contains("PARTIDA ENCERRADA"))
     }
+    @Test
+    fun rejectsSetMeldsWithMoreThanFourCards() {
+        val fiveCardGroup = listOf(
+            card(1, 8, Suit.COPAS), card(2, 8, Suit.OUROS),
+            card(3, 8, Suit.ESPADAS), card(4, 8, Suit.PAUS), joker(5)
+        )
+        assertFalse(CachetaEngine.isCacheta(fiveCardGroup + listOf(
+            card(6, 1, Suit.COPAS), card(7, 2, Suit.COPAS),
+            card(8, 3, Suit.COPAS), card(9, 4, Suit.COPAS)
+        )))
+    }
+
 
 }
