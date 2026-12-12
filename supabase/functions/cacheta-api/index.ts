@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
     }
     if (action === "list_rooms") {
       const { data: rooms, error } = await admin.from("rooms")
-        .select("id,code,title,status,target_points,created_at")
+        .select("id,code,title,status,target_points,max_players,created_at")
         .eq("status", "waiting").order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
       const ids = (rooms ?? []).map((room) => room.id);
@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
     }
     if (action === "room_state") {
       const { data: room, error: roomError } = await admin.from("rooms")
-        .select("id,code,title,status,target_points,owner_id")
+        .select("id,code,title,status,target_points,max_players,owner_id")
         .eq("id", body.roomId).maybeSingle();
       if (roomError) throw roomError;
       if (!room) return reply({ error: "room_not_found" }, 404);
