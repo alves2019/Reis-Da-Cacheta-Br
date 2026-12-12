@@ -225,14 +225,8 @@ private fun OnlinePanel() {
                     else -> state.optString("phase").uppercase()
                 }
                 Text(phaseLabel,color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp)
-                val isRoomOwner = lobbyPlayers?.let { players ->
-                    (0 until players.length()).any { index ->
-                        players.optJSONObject(index)?.let {
-                            it.optString("userId") == session?.userId && it.optBoolean("isOwner")
-                        } == true
-                    }
-                } == true
-                if (state.optString("phase") == "round_finished" && isRoomOwner) {
+                val canAdvanceRound = scores?.optInt(session?.userId ?: "",0)?.let { it > 0 } == true
+                if (state.optString("phase") == "round_finished" && canAdvanceRound) {
                     Button(enabled=!busy,onClick={
                         launchTask("Preparando próxima rodada...") {
                             CachetaOnline.nextRound(session!!,roomId!!)
