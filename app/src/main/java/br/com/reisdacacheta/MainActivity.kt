@@ -204,8 +204,9 @@ private fun OnlinePanel() {
                     val player = lobbyPlayers.optJSONObject(index) ?: continue
                     if (player.optString("userId") == session?.userId) mySeat = player.optInt("seat", -1)
                 }
-                val myTurn = state.optInt("turnSeat", -1) == mySeat
-                Text(if (myTurn) "É SUA VEZ" else "AGUARDANDO SUA VEZ", color=if (myTurn) Gold else Cream, fontWeight=FontWeight.Bold)
+                val isPlaying = state.optString("phase") == "playing"
+                val myTurn = isPlaying && state.optInt("turnSeat", -1) == mySeat
+                Text(if (!isPlaying) "PARTIDA PAUSADA OU ENCERRADA" else if (myTurn) "É SUA VEZ" else "AGUARDANDO SUA VEZ", color=if (myTurn) Gold else Cream, fontWeight=FontWeight.Bold)
                 val hand=state.optJSONArray("myHand")
                 val discard=state.optJSONArray("discard")
                 Text("Sua mão: "+(hand?.length() ?: 0)+" cartas • Monte: "+(state.optJSONArray("stock")?.length() ?: 0),color=Cream,fontSize=12.sp)
@@ -255,7 +256,7 @@ private fun OnlinePanel() {
                         }
                     }) { Text("PEGAR DESCARTE") }
                 }
-                if (hand!=null && mustDiscard) {
+                if (isPlaying && hand!=null && mustDiscard) {
                     Text("Toque na carta que deseja descartar:",color=Gold,fontSize=12.sp)
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         for(i in 0 until hand.length()) {
@@ -270,7 +271,7 @@ private fun OnlinePanel() {
                         }
                     }
                 }
-                if (hand?.length() == 10 && mustDiscard) {
+                if (isPlaying && hand?.length() == 10 && mustDiscard) {
                     Button(enabled=!busy && myTurn,onClick={
                         launchTask("Validando batida com 10 cartas...") {
                             CachetaOnline.batTen(session!!,roomId!!)
