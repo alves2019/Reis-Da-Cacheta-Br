@@ -82,6 +82,11 @@ private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Uni
                         Text("${state.discard.size} cartas",color=Cream,fontSize=11.sp)
                     }
                 }
+                if (!state.finished && state.mustDiscard && me.hand.size == 10 && CachetaEngine.isCacheta(me.hand)) {
+                    Button(onClick={onGame(CachetaEngine.batWithTen(state))},colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt)) {
+                        Text("BATER COM 10 CARTAS", fontWeight=FontWeight.Black)
+                    }
+                }
                 if(state.finished) {
                     Text(if(state.message.contains("VOCÊ")) "🏆 VITÓRIA!" else "RODADA ENCERRADA",color=Gold,fontSize=23.sp,fontWeight=FontWeight.Black)
                     Button(onClick={onGame(CachetaEngine.newGame())},colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt)) { Text("NOVA RODADA") }
