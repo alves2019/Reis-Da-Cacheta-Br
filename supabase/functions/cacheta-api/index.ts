@@ -43,6 +43,14 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return reply({ game: data });
     }
+    if (action === "game_action") {
+      const { data, error } = await admin.rpc("cacheta_apply_action", {
+        p_room_id: body.roomId, p_actor: user.id,
+        p_action: String(body.gameAction ?? ""), p_card_id: Number(body.cardId ?? -1)
+      });
+      if (error) throw error;
+      return reply({ result: data });
+    }
     if (action === "my_state") {
       const { data: member, error: memberError } = await admin.from("room_players").select("seat").eq("room_id", body.roomId).eq("user_id", user.id).maybeSingle();
       if (memberError || !member) return reply({ error: "not_a_room_member" }, 403);
