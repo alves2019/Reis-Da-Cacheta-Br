@@ -113,4 +113,46 @@ class CachetaEngineTest {
         assertEquals(validButNotTurn, CachetaEngine.batWithTen(validButNotTurn))
     }
 
+    @Test
+    fun nineCardWinDeductsOnePointAndStartsNextRoundWithScores() {
+        val initial = CachetaEngine.newGame(5)
+        val winningHand = listOf(
+            card(1, 1, Suit.COPAS), card(2, 2, Suit.COPAS), card(3, 3, Suit.COPAS),
+            card(4, 5, Suit.OUROS), card(5, 5, Suit.COPAS), card(6, 5, Suit.ESPADAS),
+            card(7, 9, Suit.PAUS), card(8, 10, Suit.PAUS), card(9, 11, Suit.PAUS)
+        )
+        val state = initial.copy(players = initial.players.toMutableList().also {
+            it[0] = it[0].copy(hand = winningHand)
+            it[1] = it[1].copy(points = 5)
+        }, mustDiscard = true)
+        val result = CachetaEngine.discard(state, winningHand.first().id)
+        assertEquals(5, result.players[0].points)
+        assertEquals(4, result.players[1].points)
+        assertTrue(result.finished)
+        val next = CachetaEngine.nextRound(result)
+        assertEquals(2, next.round)
+        assertEquals(5, next.players[0].points)
+        assertEquals(4, next.players[1].points)
+        assertEquals(9, next.players[0].hand.size)
+    }
+
+    @Test
+    fun tenCardWinDeductsTwoPointsAndEliminatesAtZero() {
+        val initial = CachetaEngine.newGame(5)
+        val winningHand = listOf(
+            card(1, 1, Suit.COPAS), card(2, 2, Suit.COPAS), card(3, 3, Suit.COPAS),
+            card(4, 5, Suit.OUROS), card(5, 5, Suit.COPAS), card(6, 5, Suit.ESPADAS),
+            card(7, 9, Suit.PAUS), card(8, 10, Suit.PAUS), card(9, 11, Suit.PAUS),
+            card(10, 12, Suit.PAUS)
+        )
+        val state = initial.copy(players = initial.players.toMutableList().also {
+            it[0] = it[0].copy(hand = winningHand, points = 5)
+            it[1] = it[1].copy(points = 2)
+        }, mustDiscard = true)
+        val result = CachetaEngine.batWithTen(state)
+        assertEquals(0, result.players[1].points)
+        assertTrue(result.matchFinished)
+        assertTrue(result.message.contains("PARTIDA ENCERRADA"))
+    }
+
 }
