@@ -180,9 +180,11 @@ private fun OnlinePanel() {
                     Text("Lugar "+(player.optInt("seat")+1)+" • "+player.optString("userId").take(8)+" • "+(if(player.optBoolean("ready")) "PRONTO" else "AGUARDANDO")+(if(player.optBoolean("isOwner")) " • DONO" else ""),color=Cream,fontSize=11.sp)
                 }
             }
-            Button(enabled=!busy,onClick={
+            val roomIsWaiting = lobbyState?.optJSONObject("room")?.optString("status") == "waiting"
+            Button(enabled=!busy && roomIsWaiting,onClick={
                 launchTask("Marcando como pronto...") {
                     CachetaOnline.setReady(session!!,roomId!!,true); status="Você está pronto. Aguarde os demais."
+                    lobbyState=CachetaOnline.roomState(session!!,roomId!!)
                 }
             },modifier=Modifier.fillMaxWidth()) { Text("ESTOU PRONTO") }
             val canStartGame = lobbyState?.optJSONArray("players")?.let { players ->
@@ -191,7 +193,7 @@ private fun OnlinePanel() {
                     player?.optString("userId") == session?.userId && player?.optBoolean("isOwner") == true
                 }
             } == true
-            OutlinedButton(enabled=!busy && canStartGame,onClick={
+            OutlinedButton(enabled=!busy && canStartGame && roomIsWaiting,onClick={
                 launchTask("Iniciando partida...") {
                     CachetaOnline.startGame(session!!,roomId!!); status="Partida iniciada."
                     onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
