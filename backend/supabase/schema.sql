@@ -305,3 +305,72 @@ end $$;
 
 revoke all on function public.cacheta_apply_action(uuid,uuid,text,integer) from public,anon,authenticated;
 grant execute on function public.cacheta_apply_action(uuid,uuid,text,integer) to service_role;
+
+
+-- Server-side meld validation. Cards remain private in game_sessions.
+create or replace function public.cacheta_is_meld(p_group jsonb)
+returns boolean language plpgsql immutable set search_path=public
+as $$
+declare
+  v_count integer := jsonb_array_length(p_group);
+  v_jokers integer;
+  v_normal integer;
+  v_rank_count integer;
+  v_suit_count integer;
+  v_min integer;
+  v_max integer;
+  v_distinct_ranks integer;
+  v_gap integer;
+begin
+  if v_count < 3 then return false; end if;
+  select count(*) into v_jokers from jsonb_array_elements(p_group) c where coalesce((c->>'joker')::boolean,false);
+  v_normal := v_count-v_jokers;
+  if v_normal=0 then return false; end if;
+  select count(distinct (c->>'rank')::integer), count(distinct (c->>'suit')::integer)
+    into v_rank_count,v_suit_count
+    from jsonb_array_elements(p_group) c where not coalesce((c->>'joker')::boolean,false);
+  if v_rank_count=1 and v_normal+v_jokers=v_count and v_count<=4 and v_suit_count=v_normal then
+    return true;
+  end if;
+  if v_suit_count<>1 then return false; end if;
+  select min((c->>'rank')::integer),max((c->>'rank')::integer),
+         count(distinct (c->>'rank')::integer)
+    into v_min,v_max,v_distinct_ranks
+    from jsonb_array_elements(p_group) c where not coalesce((c->>'joker')::boolean,false);
+  if v_distinct_ranks<>v_normal then return false; end if;
+  -- Aces are low in this first-release ruleset; no wrap-around sequence.
+  v_gap := (v_max-v_min+1)-v_normal;
+  return v_gap<=v_jokers and (v_max-v_min+1)<=v_count;
+end $$;
+
+create or replace function public.cacheta_is_valid_hand(p_hand jsonb)
+returns boolean language plpgsql immutable set search_path=public
+as $$
+declare
+  v_n integer := jsonb_array_length(p_hand);
+  v_mask integer;
+  v_i integer;
+  v_group jsonb;
+  v_rest jsonb;
+begin
+  if v_n not in (9,10) then return false; end if;
+  if (select count(distinct (c->>'id')::integer) from jsonb_array_elements(p_hand) c)<>v_n then return false; end if;
+  -- Every partition must use the first remaining card, avoiding duplicate search paths.
+  for v_mask in 1..((1 << v_n)-1) loop
+    if (v_mask & 1)=1 and (select count(*) from generate_series(1,v_n) i where (v_mask & (1 << (i-1)))<>0)>=3 then
+      select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_group
+        from jsonb_array_elements(p_hand) with ordinality x(value,ord)
+        where (v_mask & (1 << (ord-1)))<>0;
+      if public.cacheta_is_meld(v_group) then
+        select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_rest
+          from jsonb_array_elements(p_hand) with ordinality x(value,ord)
+          where (v_mask & (1 << (ord-1)))=0;
+        if jsonb_array_length(v_rest)=0 or public.cacheta_is_valid_hand(v_rest) then return true; end if;
+      end if;
+    end if;
+  end loop;
+  return false;
+end $$;
+revoke all on function public.cacheta_is_meld(jsonb) from public,anon,authenticated;
+revoke all on function public.cacheta_is_valid_hand(jsonb) from public,anon,authenticated;
+grant execute on function public.cacheta_is_meld(jsonb), public.cacheta_is_valid_hand(jsonb) to service_role;
