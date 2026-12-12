@@ -114,6 +114,8 @@ private fun OnlinePanel() {
     var tournamentTitle by remember { mutableStateOf("") }
     var tournamentsList by remember { mutableStateOf(org.json.JSONArray()) }
     var rankingList by remember { mutableStateOf(org.json.JSONArray()) }
+    var chatMessages by remember { mutableStateOf(org.json.JSONArray()) }
+    var chatDraft by remember { mutableStateOf("") }
     var roomCode by remember { mutableStateOf<String?>(null) }
     var onlineState by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var lobbyState by remember { mutableStateOf<org.json.JSONObject?>(null) }
@@ -140,6 +142,8 @@ private fun OnlinePanel() {
                     val latestLobby = CachetaOnline.roomState(currentSession, currentRoom)
                     lobbyState = latestLobby
                     roomCode = latestLobby.optJSONObject("room")?.optString("code")?.takeIf { it.isNotBlank() }
+                    chatMessages = CachetaOnline.listChat(currentSession, roomId = currentRoom)
+                        .optJSONArray("messages") ?: org.json.JSONArray()
                     val roomStatus = latestLobby.optJSONObject("room")?.optString("status")
                     if (roomStatus == "playing" || roomStatus == "finished") {
                         val latestGame = CachetaOnline.myState(currentSession, currentRoom).optJSONObject("state")
@@ -297,6 +301,31 @@ private fun OnlinePanel() {
             TextButton(onClick={CachetaSessionStore.clear(context);session=null;status="Sessão encerrada."}) { Text("SAIR DA CONTA",color=Cream) }
         } else {
             Text("MESA ONLINE",color=Gold,fontWeight=FontWeight.Bold)
+            Text("CHAT DA MESA",color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp)
+            Column(Modifier.fillMaxWidth().heightIn(max=190.dp).background(Color(0xFF101010),RoundedCornerShape(10.dp)).padding(9.dp)) {
+                if (chatMessages.length() == 0) {
+                    Text("Nenhuma mensagem ainda. Dê as boas-vindas aos jogadores!",color=Color.LightGray,fontSize=11.sp)
+                } else {
+                    for (index in 0 until chatMessages.length()) {
+                        val message = chatMessages.optJSONObject(index) ?: continue
+                        val sender = message.optString("sender_id")
+                        Text((if (sender == session?.userId) "Você" else sender.take(8))+": "+message.optString("body"),
+                            color=if (sender == session?.userId) Color(0xFFFFDDE1) else Cream,fontSize=11.sp)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
+                OutlinedTextField(value=chatDraft,onValueChange={chatDraft=it.take(500)},label={Text("Mensagem")},singleLine=true,modifier=Modifier.weight(1f))
+                Button(enabled=!busy && chatDraft.isNotBlank(),onClick={
+                    val message=chatDraft.trim()
+                    launchTask("Enviando mensagem...") {
+                        CachetaOnline.sendChat(session!!,message,roomId=roomId!!)
+                        chatDraft=""
+                        chatMessages=CachetaOnline.listChat(session!!,roomId=roomId!!).optJSONArray("messages") ?: org.json.JSONArray()
+                        status="Mensagem enviada."
+                    }
+                },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB51224))) { Text("ENVIAR",fontSize=10.sp) }
+            }
             roomCode?.let { Text("CÓDIGO: "+it,color=Cream,fontSize=24.sp,fontWeight=FontWeight.Black) }
             OutlinedButton(enabled=!busy,onClick={
                 launchTask("Atualizando sala...") {
