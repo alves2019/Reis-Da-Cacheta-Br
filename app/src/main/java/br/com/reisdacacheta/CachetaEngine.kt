@@ -121,7 +121,7 @@ object CachetaEngine {
         val jokers = g.count { it.joker }
         val normal = g.filterNot { it.joker }
         val sameRank = normal.map { it.rank }.distinct().size == 1 && normal.map { it.suit }.distinct().size == normal.size
-        if (sameRank && normal.size + jokers >= 3) return true
+        if (sameRank && g.size in 3..4 && normal.size + jokers == g.size) return true
         if (normal.isEmpty() || normal.map { it.suit }.distinct().size != 1) return false
         val ranks = normal.map { it.rank }.sorted()
         if (ranks.distinct().size != ranks.size) return false
