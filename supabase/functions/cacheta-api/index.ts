@@ -50,6 +50,9 @@ Deno.serve(async (req) => {
       const { roomId, ready } = body;
       const { data: membership, error: memberError } = await admin.from("room_players").select("room_id").eq("room_id", roomId).eq("user_id", user.id).maybeSingle();
       if (memberError || !membership) return reply({ error: "not_a_room_member" }, 403);
+      const { data: room, error: roomError } = await admin.from("rooms").select("status").eq("id", roomId).maybeSingle();
+      if (roomError) throw roomError;
+      if (!room || room.status !== "waiting") return reply({ error: "room_not_waiting" }, 409);
       const { error } = await admin.from("room_players").update({ ready: Boolean(ready) }).eq("room_id", roomId).eq("user_id", user.id);
       if (error) throw error;
       return reply({ ok: true });
