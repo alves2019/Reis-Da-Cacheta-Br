@@ -24,12 +24,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
-private val Felt = Color(0xFF101426)
-private val Table = Color(0xFF242044)
-private val Gold = Color(0xFFF2C45C)
-private val Cream = Color(0xFFF7F5FF)
-private val Panel = Color(0xFF1A1D35)
-private val Accent = Color(0xFF45C6B0)
+private val Felt = Color(0xFF080808)
+private val Table = Color(0xFF1B1B1B)
+private val Gold = Color(0xFFFFFFFF)
+private val Cream = Color(0xFFFFFFFF)
+private val Panel = Color(0xFF1B1B1B)
+private val Accent = Color(0xFFE3263D)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,40 +45,39 @@ private fun CachetaApp() {
     var targetPoints by remember { mutableStateOf(5) }
     Surface(Modifier.fillMaxSize(), color=Felt) {
         if (game == null) {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101426), Color(0xFF211B43), Color(0xFF101426))))) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080808), Color(0xFF30070D), Color(0xFF080808))))) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=18.dp, vertical=24.dp), horizontalAlignment=Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(12.dp))
-                    Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF30285B), Color(0xFF171A31))), RoundedCornerShape(26.dp)).border(1.dp, Gold.copy(alpha=.55f), RoundedCornerShape(26.dp)).padding(vertical=25.dp, horizontal=18.dp), contentAlignment=Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFFB51224), Color(0xFF191919))), RoundedCornerShape(26.dp)).border(1.dp, Gold.copy(alpha=.55f), RoundedCornerShape(26.dp)).padding(vertical=25.dp, horizontal=18.dp), contentAlignment=Alignment.Center) {
                         Column(horizontalAlignment=Alignment.CenterHorizontally) {
                             Text("♠  ♥  ♣  ♦", color=Gold, fontSize=24.sp, fontWeight=FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             Text("REIS DA CACHETA", color=Cream, fontSize=27.sp, fontWeight=FontWeight.Black)
-                            Text("SUA ESTRATÉGIA. SUA MESA. SUA VITÓRIA.", color=Gold, fontSize=10.sp, fontWeight=FontWeight.Bold)
-                        }
-                    }
-                    Spacer(Modifier.height(22.dp))
-                    Text("ESCOLHA SUA PARTIDA", color=Cream, fontSize=14.sp, fontWeight=FontWeight.Black)
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        listOf(5, 7).forEach { target ->
-                            val selected = targetPoints == target
-                            Box(Modifier.weight(1f).background(if(selected) Gold else Panel, RoundedCornerShape(14.dp)).border(1.dp, if(selected) Gold else Cream.copy(alpha=.18f), RoundedCornerShape(14.dp)).clickable { targetPoints=target }.padding(vertical=14.dp), contentAlignment=Alignment.Center) {
-                                Text(target.toString() + " PONTOS", color=if(selected) Felt else Cream, fontWeight=FontWeight.Black, fontSize=13.sp)
-                            }
+                            Text("SEU LUGAR É NA MESA.", color=Color(0xFFFFDDE1), fontSize=10.sp, fontWeight=FontWeight.Bold)
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Button(onClick={game=CachetaEngine.newGame(targetPoints)}, modifier=Modifier.fillMaxWidth().height(58.dp), colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt), shape=RoundedCornerShape(16.dp), elevation=ButtonDefaults.buttonElevation(defaultElevation=5.dp)) {
-                        Text("♛   JOGAR AGORA", fontWeight=FontWeight.Black, fontSize=16.sp)
+                    Text("LOBBY DAS MESAS",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Black)
+                    Text("Encontre uma mesa, convide amigos ou crie a sua.",color=Color(0xFFFFDDE1),fontSize=11.sp)
+                    Spacer(Modifier.height(10.dp))
+                    OnlinePanel()
+                    Spacer(Modifier.height(18.dp))
+                    Divider(color=Color(0xFFB51224),thickness=1.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Text("TREINO OFFLINE",color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Black)
+                    Text("Pratique contra o computador enquanto não entra em uma mesa online.",color=Color.LightGray,fontSize=11.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        listOf(5, 7).forEach { target ->
+                            val selected = targetPoints == target
+                            Box(Modifier.weight(1f).background(if(selected) Color(0xFFE3263D) else Panel,RoundedCornerShape(12.dp)).border(1.dp,if(selected) Color(0xFFE3263D) else Color.DarkGray,RoundedCornerShape(12.dp)).clickable { targetPoints=target }.padding(vertical=12.dp),contentAlignment=Alignment.Center) {
+                                Text("$target PONTOS",color=Color.White,fontWeight=FontWeight.Black,fontSize=12.sp)
+                            }
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick={showRules=true}, modifier=Modifier.fillMaxWidth().height(48.dp), shape=RoundedCornerShape(14.dp), border=androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha=.55f))) {
-                        Text("COMO JOGAR", color=Cream, fontWeight=FontWeight.Bold)
-                    }
-                    Spacer(Modifier.height(22.dp))
-                    Text("JOGUE COM OUTRAS PESSOAS", color=Cream, fontWeight=FontWeight.Black, fontSize=13.sp)
-                    Spacer(Modifier.height(9.dp))
-                    OnlinePanel()
+                    Button(onClick={game=CachetaEngine.newGame(targetPoints)},modifier=Modifier.fillMaxWidth().height(52.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE3263D),contentColor=Color.White),shape=RoundedCornerShape(12.dp)) { Text("JOGAR TREINO",fontWeight=FontWeight.Black,fontSize=15.sp) }
+                    OutlinedButton(onClick={showRules=true},modifier=Modifier.fillMaxWidth().height(44.dp),shape=RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE3263D))) { Text("REGRAS DA CACHETA",color=Color.White,fontWeight=FontWeight.Bold) }
                     Spacer(Modifier.height(14.dp))
                     Text("REIS DA CACHETA  •  FEITO PARA QUEM GOSTA DE JOGAR", color=Cream.copy(alpha=.45f), fontSize=9.sp, fontWeight=FontWeight.Bold)
                 }
@@ -109,6 +108,7 @@ private fun OnlinePanel() {
         session = value
     }
     var roomId by remember { mutableStateOf<String?>(null) }
+    var roomsList by remember { mutableStateOf(org.json.JSONArray()) }
     var roomCode by remember { mutableStateOf<String?>(null) }
     var onlineState by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var lobbyState by remember { mutableStateOf<org.json.JSONObject?>(null) }
@@ -191,6 +191,26 @@ private fun OnlinePanel() {
                     status=if(roomId!=null) "Você entrou na mesa." else "Código não reconhecido."
                 }
             },modifier=Modifier.fillMaxWidth()) { Text("ENTRAR COM CÓDIGO") }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                Text("MESAS DISPONÍVEIS",color=Color.White,fontWeight=FontWeight.Black,fontSize=14.sp)
+                TextButton(enabled=!busy,onClick={ launchTask("Buscando mesas...") { roomsList=CachetaOnline.listRooms(session!!).optJSONArray("rooms") ?: org.json.JSONArray() } }) { Text("ATUALIZAR",color=Color(0xFFFFDDE1)) }
+            }
+            if (roomsList.length()==0) {
+                Text("Nenhuma mesa pública aguardando jogadores. Crie uma mesa ou atualize a lista.",color=Cream,fontSize=11.sp)
+            } else {
+                for (i in 0 until roomsList.length()) {
+                    val room=roomsList.optJSONObject(i) ?: continue
+                    Row(Modifier.fillMaxWidth().background(Color(0xFF242424),RoundedCornerShape(12.dp)).border(1.dp,Color(0xFFB51224),RoundedCornerShape(12.dp)).padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(room.optString("title","Mesa dos Reis"),color=Color.White,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                            Text(room.optString("code")+" • "+room.optInt("playerCount")+"/5 jogadores • "+room.optInt("target_points")+" pontos",color=Color(0xFFFFDDE1),fontSize=10.sp)
+                        }
+                        Button(enabled=!busy && room.optInt("playerCount")<5,onClick={ launchTask("Entrando na mesa...") { val result=CachetaOnline.joinRoom(session!!,room.optString("code")); roomId=result.optString("roomId").takeIf{it.isNotBlank()}; if(roomId!=null) { lobbyState=CachetaOnline.roomState(session!!,roomId!!); status="Você entrou na mesa." } } },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB51224),contentColor=Color.White)) { Text("ENTRAR",fontSize=10.sp) }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
             TextButton(onClick={CachetaSessionStore.clear(context);session=null;status="Sessão encerrada."}) { Text("SAIR DA CONTA",color=Cream) }
         } else {
             Text("MESA ONLINE",color=Gold,fontWeight=FontWeight.Bold)
@@ -339,68 +359,56 @@ private fun onlineCardLabel(card: org.json.JSONObject): String {
 @Composable
 private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Unit) {
     val me=state.players[0]
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101426), Color(0xFF211B43), Color(0xFF101426)))).padding(horizontal=12.dp, vertical=10.dp)) {
+    val opponent=state.players[1]
+    Box(Modifier.fillMaxSize().background(Color(0xFF080808)).padding(horizontal=10.dp,vertical=8.dp)) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
-                Column {
-                    Text("REIS DA CACHETA", color=Gold, fontWeight=FontWeight.Black, fontSize=17.sp)
-                    Text("MESA DE JOGO", color=Cream.copy(alpha=.6f), fontSize=9.sp, fontWeight=FontWeight.Bold)
-                }
-                TextButton(onClick=onExit) { Text("SAIR", color=Cream, fontWeight=FontWeight.Bold) }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                Column { Text("REIS DA CACHETA",color=Color.White,fontWeight=FontWeight.Black,fontSize=18.sp); Text("MESA DE JOGO",color=Color.LightGray,fontSize=9.sp,fontWeight=FontWeight.Bold) }
+                TextButton(onClick=onExit) { Text("SAIR",color=Color.White,fontWeight=FontWeight.Bold) }
+            }
+            Row(Modifier.fillMaxWidth().background(Color(0xFF1A1A1A),RoundedCornerShape(12.dp)).border(1.dp,Color(0xFFE3263D),RoundedCornerShape(12.dp)).padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                Column { Text("VOCÊ",color=Color(0xFFFFDDE1),fontSize=9.sp); Text(me.points.toString()+" pts",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Black) }
+                Text("×",color=Color(0xFFE3263D),fontSize=20.sp,fontWeight=FontWeight.Black)
+                Column(horizontalAlignment=Alignment.End) { Text("ADVERSÁRIO",color=Color(0xFFFFDDE1),fontSize=9.sp); Text(opponent.points.toString()+" pts",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Black) }
+                Text("META "+state.targetPoints,color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Black)
             }
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).border(1.dp, Gold.copy(alpha=.35f), RoundedCornerShape(14.dp)).padding(12.dp), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
-                Column {
-                    Text("RODADA " + state.round, color=Gold, fontWeight=FontWeight.Black, fontSize=12.sp)
-                    Text("META " + state.targetPoints + " PONTOS", color=Cream.copy(alpha=.75f), fontSize=10.sp)
-                }
-                Text("♛  " + me.points + "  x  " + state.players[1].points, color=Cream, fontWeight=FontWeight.Black, fontSize=16.sp)
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween) {
-                PlayerBadge("COMPUTADOR",state.players[1].hand.size,true,state.players[1].points)
-                PlayerBadge("VOCÊ",me.hand.size,false,me.points)
-            }
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().weight(1f).background(Brush.verticalGradient(listOf(Color(0xFF3B2D79), Color(0xFF282052), Color(0xFF191A37))), RoundedCornerShape(34.dp)).border(3.dp, Gold.copy(alpha=.65f), RoundedCornerShape(34.dp)).padding(14.dp), contentAlignment=Alignment.Center) {
-                Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(15.dp)) {
-                    Text(state.message, color=Cream, fontSize=14.sp, fontWeight=FontWeight.SemiBold)
-                    Row(horizontalArrangement=Arrangement.spacedBy(26.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                            Text("MONTE",color=Cream.copy(alpha=.75f),fontSize=10.sp,fontWeight=FontWeight.Bold)
-                            Box(Modifier.size(width=66.dp,height=94.dp).background(Brush.linearGradient(listOf(Color(0xFF3B4E83), Color(0xFF17213F))),RoundedCornerShape(9.dp)).border(2.dp,Gold.copy(alpha=.8f),RoundedCornerShape(9.dp)).clickable { onGame(CachetaEngine.drawStock(state)) },contentAlignment=Alignment.Center) { Text("♛",color=Gold,fontSize=32.sp,fontWeight=FontWeight.Black) }
-                            Text(state.stock.size.toString() + " cartas",color=Cream,fontSize=10.sp)
+            Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center) {
+                Box(Modifier.fillMaxWidth().fillMaxHeight(.91f).background(Brush.verticalGradient(listOf(Color(0xFF851322),Color(0xFF3A080F),Color(0xFF620B17))),RoundedCornerShape(50)).border(5.dp,Color(0xFF252525),RoundedCornerShape(50)).padding(12.dp),contentAlignment=Alignment.Center) {
+                    Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.SpaceBetween) {
+                        PlayerBadge("ADVERSÁRIO",opponent.hand.size,true,opponent.points)
+                        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Text(state.message,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+                            Row(horizontalArrangement=Arrangement.spacedBy(22.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                                    Text("MONTE",color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Black)
+                                    Box(Modifier.size(width=60.dp,height=86.dp).background(Brush.linearGradient(listOf(Color(0xFFE3263D),Color(0xFF700D1A))),RoundedCornerShape(8.dp)).border(2.dp,Color.White,RoundedCornerShape(8.dp)).clickable { onGame(CachetaEngine.drawStock(state)) },contentAlignment=Alignment.Center) { Text("♠",color=Color.White,fontSize=34.sp,fontWeight=FontWeight.Black) }
+                                    Text(state.stock.size.toString(),color=Color.White,fontSize=9.sp)
+                                }
+                                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                                    Text("DESCARTE",color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Black)
+                                    val top=state.discard.lastOrNull()
+                                    Box(Modifier.size(width=60.dp,height=86.dp).background(Color.White,RoundedCornerShape(8.dp)).border(2.dp,Color(0xFFE3263D),RoundedCornerShape(8.dp)).clickable { onGame(CachetaEngine.drawDiscard(state)) },contentAlignment=Alignment.Center) { Text(top?.label ?: "—",color=if(top?.red==true) Color(0xFFC62845) else Color(0xFF171717),fontSize=22.sp,fontWeight=FontWeight.Black) }
+                                    Text(state.discard.size.toString(),color=Color.White,fontSize=9.sp)
+                                }
+                            }
+                            if (!state.finished && state.mustDiscard && me.hand.size==10 && CachetaEngine.isCacheta(me.hand)) Button(onClick={onGame(CachetaEngine.batWithTen(state))},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE3263D),contentColor=Color.White)) { Text("BATER COM 10 CARTAS",fontWeight=FontWeight.Black) }
+                            if(state.finished) {
+                                Text(if(state.message.contains("VOCÊ")) "🏆 VOCÊ VENCEU!" else "RODADA ENCERRADA",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Black)
+                                if(!state.matchFinished) Button(onClick={onGame(CachetaEngine.nextRound(state))},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE3263D),contentColor=Color.White)) { Text("PRÓXIMA RODADA") }
+                            } else Text(if(state.mustDiscard) "ESCOLHA UMA CARTA" else "COMPRE UMA CARTA",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Black)
                         }
-                        Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                            Text("DESCARTE",color=Cream.copy(alpha=.75f),fontSize=10.sp,fontWeight=FontWeight.Bold)
-                            val top=state.discard.lastOrNull()
-                            Box(Modifier.size(width=66.dp,height=94.dp).background(Color.White,RoundedCornerShape(9.dp)).border(2.dp,Gold.copy(alpha=.8f),RoundedCornerShape(9.dp)).clickable { onGame(CachetaEngine.drawDiscard(state)) },contentAlignment=Alignment.Center) { Text(top?.label ?: "—",color=if(top?.red==true) Color(0xFFC62845) else Color(0xFF161622),fontSize=23.sp,fontWeight=FontWeight.Black) }
-                            Text(state.discard.size.toString() + " cartas",color=Cream,fontSize=10.sp)
-                        }
+                        PlayerBadge("VOCÊ",me.hand.size,false,me.points)
                     }
-                    if (!state.finished && state.mustDiscard && me.hand.size == 10 && CachetaEngine.isCacheta(me.hand)) {
-                        Button(onClick={onGame(CachetaEngine.batWithTen(state))},colors=ButtonDefaults.buttonColors(containerColor=Accent,contentColor=Felt),shape=RoundedCornerShape(12.dp)) { Text("BATER COM 10 CARTAS", fontWeight=FontWeight.Black) }
-                    }
-                    if(state.finished) {
-                        Text(if(state.message.contains("VOCÊ")) "🏆 VOCÊ VENCEU!" else "RODADA ENCERRADA",color=Gold,fontSize=21.sp,fontWeight=FontWeight.Black)
-                        if (!state.matchFinished) Button(onClick={onGame(CachetaEngine.nextRound(state))},colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt),shape=RoundedCornerShape(12.dp)) { Text("PRÓXIMA RODADA") }
-                    } else Text(if(state.mustDiscard) "TOQUE EM UMA CARTA PARA DESCARTAR" else "COMPRE UMA CARTA PARA JOGAR",color=Gold,fontSize=11.sp,fontWeight=FontWeight.Black)
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween, verticalAlignment=Alignment.CenterVertically) {
-                Text("SUAS CARTAS",color=Cream,fontSize=12.sp,fontWeight=FontWeight.Black)
-                Text(me.hand.size.toString() + " CARTAS",color=Gold,fontSize=10.sp,fontWeight=FontWeight.Bold)
-            }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) { Text("SUAS CARTAS",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Black); Text(me.hand.size.toString()+" CARTAS",color=Color(0xFFFFDDE1),fontSize=10.sp,fontWeight=FontWeight.Bold) }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 me.hand.sortedWith(compareBy<Card>({it.suit?.ordinal ?: 4},{it.rank})).forEach { card ->
                     val enabled=state.mustDiscard && !state.finished
-                    Box(Modifier.width(49.dp).height(76.dp).background(Color.White,RoundedCornerShape(8.dp)).border(1.dp,Color(0xFFD6D6E0),RoundedCornerShape(8.dp)).clickable(enabled=enabled) { onGame(CachetaEngine.discard(state,card.id)) }.padding(4.dp),contentAlignment=Alignment.Center) {
-                        Text(card.label,color=if(card.red) Color(0xFFC62845) else Color(0xFF171725),fontSize=16.sp,fontWeight=FontWeight.Black)
-                    }
+                    Box(Modifier.width(48.dp).height(73.dp).background(Color.White,RoundedCornerShape(7.dp)).border(1.dp,Color.LightGray,RoundedCornerShape(7.dp)).clickable(enabled=enabled) { onGame(CachetaEngine.discard(state,card.id)) }.padding(4.dp),contentAlignment=Alignment.Center) { Text(card.label,color=if(card.red) Color(0xFFC62845) else Color(0xFF171717),fontSize=15.sp,fontWeight=FontWeight.Black) }
                 }
             }
-            Text("Compre no monte ou no descarte. Depois escolha uma carta para descartar.",color=Cream.copy(alpha=.55f),fontSize=10.sp)
         }
     }
 }
