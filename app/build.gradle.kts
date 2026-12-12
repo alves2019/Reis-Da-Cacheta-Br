@@ -16,7 +16,17 @@ android {
         versionName = "0.1.0"
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    // Set with -PSUPABASE_URL=https://project.supabase.co -PSUPABASE_ANON_KEY=...
+    // Never place the service_role key in the Android application.
+    defaultConfig {
+        buildConfigField("String", "SUPABASE_URL", ${JSON.stringify('"${project.findProperty("SUPABASE_URL") ?: ""}"')})
+        buildConfigField("String", "SUPABASE_ANON_KEY", ${JSON.stringify('"${project.findProperty("SUPABASE_ANON_KEY") ?: ""}"')})
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
