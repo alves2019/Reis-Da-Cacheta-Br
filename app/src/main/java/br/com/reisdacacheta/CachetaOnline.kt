@@ -47,6 +47,39 @@ object CachetaOnline {
             CachetaAuthSession(token, result.optString("refresh_token").ifBlank { null }, user.getString("id"))
         }
 
+    suspend fun listClubs(session: CachetaAuthSession): JSONObject =
+        call(session, JSONObject().put("action", "list_clubs"))
+
+    suspend fun createClub(session: CachetaAuthSession, name: String, description: String = ""): JSONObject =
+        call(session, JSONObject().put("action", "create_club").put("name", name).put("description", description))
+
+    suspend fun listTournaments(session: CachetaAuthSession): JSONObject =
+        call(session, JSONObject().put("action", "list_tournaments"))
+
+    suspend fun createTournament(session: CachetaAuthSession, title: String, description: String = "", maxPlayers: Int = 16): JSONObject =
+        call(session, JSONObject().put("action", "create_tournament").put("title", title)
+            .put("description", description).put("maxPlayers", maxPlayers))
+
+    suspend fun joinTournament(session: CachetaAuthSession, tournamentId: String): JSONObject =
+        call(session, JSONObject().put("action", "join_tournament").put("tournamentId", tournamentId))
+
+    suspend fun leaderboard(session: CachetaAuthSession): JSONObject =
+        call(session, JSONObject().put("action", "leaderboard"))
+
+    suspend fun sendChat(session: CachetaAuthSession, message: String, roomId: String? = null, clubId: String? = null): JSONObject {
+        val body = JSONObject().put("action", "send_chat").put("message", message)
+        roomId?.let { body.put("roomId", it) }
+        clubId?.let { body.put("clubId", it) }
+        return call(session, body)
+    }
+
+    suspend fun listChat(session: CachetaAuthSession, roomId: String? = null, clubId: String? = null): JSONObject {
+        val body = JSONObject().put("action", "list_chat")
+        roomId?.let { body.put("roomId", it) }
+        clubId?.let { body.put("clubId", it) }
+        return call(session, body)
+    }
+
     suspend fun createRoom(session: CachetaAuthSession, title: String, targetPoints: Int): JSONObject =
         call(session, JSONObject().put("action", "create_room").put("title", title).put("targetPoints", targetPoints))
 
