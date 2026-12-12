@@ -375,3 +375,48 @@ end $$;
 revoke all on function public.cacheta_is_meld(jsonb) from public,anon,authenticated;
 revoke all on function public.cacheta_is_valid_hand(jsonb) from public,anon,authenticated;
 grant execute on function public.cacheta_is_meld(jsonb), public.cacheta_is_valid_hand(jsonb) to service_role;
+
+
+-- A 10-card batida is accepted only after drawing and only for a valid partition.
+create or replace function public.cacheta_bat_ten(p_room_id uuid,p_actor uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare
+  v_session public.game_sessions%rowtype;
+  v_seat integer;
+  v_hand jsonb;
+  v_scores jsonb;
+  v_player record;
+  v_remaining integer := 0;
+  v_revision bigint;
+  v_phase text;
+begin
+  select seat into v_seat from public.room_players where room_id=p_room_id and user_id=p_actor;
+  if v_seat is null then raise exception 'not_a_room_member'; end if;
+  select * into v_session from public.game_sessions where room_id=p_room_id for update;
+  if not found or v_session.state->>'phase'<>'playing' then raise exception 'game_not_active'; end if;
+  if (v_session.state->>'turnSeat')::integer<>v_seat then raise exception 'not_your_turn'; end if;
+  if not coalesce((v_session.state->>'mustDiscard')::boolean,false) then raise exception 'draw_before_bat'; end if;
+  v_hand:=coalesce(v_session.state->'hands'->p_actor::text,'[]'::jsonb);
+  if jsonb_array_length(v_hand)<>10 or not public.cacheta_is_valid_hand(v_hand) then
+    raise exception 'invalid_ten_card_bat';
+  end if;
+  v_scores:=coalesce(v_session.state->'scores','{}'::jsonb);
+  for v_player in select user_id from public.room_players where room_id=p_room_id loop
+    if v_player.user_id<>p_actor then
+      v_scores:=jsonb_set(v_scores,array[v_player.user_id::text],
+        to_jsonb(greatest(0,coalesce((v_scores->>v_player.user_id::text)::integer,0)-2)),true);
+    end if;
+    if coalesce((v_scores->>v_player.user_id::text)::integer,0)>0 then v_remaining:=v_remaining+1; end if;
+  end loop;
+  v_phase:=case when v_remaining<=1 then 'finished' else 'round_finished' end;
+  update public.game_sessions set state=state || jsonb_build_object(
+    'scores',v_scores,'phase',v_phase,'winnerId',p_actor,'winningCards',10,'mustDiscard',false
+  ),revision=revision+1,updated_at=now() where room_id=p_room_id returning revision into v_revision;
+  if v_phase='finished' then update public.rooms set status='finished' where id=p_room_id; end if;
+  insert into public.game_events(room_id,revision,actor_id,event_type,public_payload)
+    values(p_room_id,v_revision,p_actor,'bat_ten',jsonb_build_object('seat',v_seat,'penalty',2,'scores',v_scores,'phase',v_phase));
+  return jsonb_build_object('revision',v_revision,'phase',v_phase,'scores',v_scores,'winningCards',10);
+end $$;
+revoke all on function public.cacheta_bat_ten(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.cacheta_bat_ten(uuid,uuid) to service_role;
