@@ -43,6 +43,11 @@ object CachetaEngine {
         return s.copy(players = s.players.toMutableList().also { it[0] = it[0].copy(hand = it[0].hand + c) },
             discard = s.discard.dropLast(1), mustDiscard = true, message = "Você pegou o descarte. Descarte uma carta.")
     }
+    fun batWithTen(s: GameState): GameState {
+        if (s.finished || !s.mustDiscard || s.players[0].hand.size != 10 || !isCacheta(s.players[0].hand)) return s
+        return s.copy(finished = true, mustDiscard = false, message = "VOCÊ BATEU COM 10 CARTAS! Vitória na rodada.")
+    }
+
     fun discard(s: GameState, cardId: Int): GameState {
         if (!s.mustDiscard || s.finished) return s
         val hand = s.players[0].hand
@@ -76,7 +81,7 @@ object CachetaEngine {
             hand.any { it.suit == c.suit && kotlin.math.abs(it.rank - c.rank) <= 2 && !it.joker } }
             .minByOrNull { it.rank } ?: hand.minBy { it.rank }
     }
-    fun isCacheta(hand: List<Card>): Boolean = hand.size == 9 && canPartition(hand)
+    fun isCacheta(hand: List<Card>): Boolean = (hand.size == 9 || hand.size == 10) && canPartition(hand)
     private fun canPartition(cards: List<Card>): Boolean {
         if (cards.isEmpty()) return true
         val first = cards.first()
