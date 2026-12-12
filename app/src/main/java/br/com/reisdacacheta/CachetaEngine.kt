@@ -53,7 +53,7 @@ object CachetaEngine {
         val matchOver = remaining.size <= 1
         val winner = remaining.firstOrNull()?.name ?: updated[winnerIndex].name
         val result = if (matchOver) "PARTIDA ENCERRADA: $winner venceu!" else
-            "${updated[winnerIndex].name} bateu com $winningCards cartas. Adversários perdem $penalty ponto(s)."
+            "${updated[winnerIndex].name} bateu com $winningCards CARTAS. Adversários perdem $penalty ponto(s)."
         return s.copy(players = updated, finished = true, matchFinished = matchOver,
             mustDiscard = false, message = result)
     }
