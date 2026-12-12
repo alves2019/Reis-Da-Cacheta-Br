@@ -8,6 +8,9 @@
 - Início de partida no servidor: gera e embaralha 108 cartas, distribui 9 por participante, define vira, monte e placar inicial.
 - Consulta privada de estado: cada usuário recebe apenas a própria mão.
 - Ações transacionais de turno: comprar do monte, comprar do descarte e descartar; valida jogador da vez e carta pertencente à mão.
+- Ao esvaziar o monte, o servidor embaralha novamente o descarte, mantendo a carta do topo na mesa.
+- A passagem de turno procura o próximo assento efetivamente ocupado, sem pressupor assentos contíguos.
+- Camada Android `CachetaOnline`: cadastro/login Supabase Auth e chamadas autenticadas para criar/entrar em sala, marcar pronto, iniciar partida, consultar mão privada e executar ações.
 - Eventos públicos de lobby/turno sem expor cartas ocultas.
 
 ## Publicação (ainda não realizada)
@@ -17,7 +20,9 @@
 4. Executar `supabase functions deploy cacheta-api --no-verify-jwt`.
 5. Configurar secrets da Edge Function: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
 6. Configurar um provedor de autenticação e testar com duas ou mais contas.
-7. Não colocar a chave service_role no Android, no repositório ou em arquivos distribuídos.
+7. Compilar o Android informando apenas URL e chave pública anon: `gradle assembleDebug -PSUPABASE_URL=https://SEU-PROJETO.supabase.co -PSUPABASE_ANON_KEY=SUA_CHAVE_ANON`.
+8. A camada Android usa `BuildConfig.SUPABASE_URL` e `BuildConfig.SUPABASE_ANON_KEY`. O app não deve receber `SUPABASE_SERVICE_ROLE_KEY`.
+9. Não colocar a chave service_role no Android, no repositório ou em arquivos distribuídos.
 
 ## API
 POST para `/functions/v1/cacheta-api` com `Authorization: Bearer <access_token>` e JSON:
@@ -31,6 +36,6 @@ POST para `/functions/v1/cacheta-api` com `Authorization: Bearer <access_token>`
 - `{"action":"game_action","roomId":"UUID","gameAction":"discard","cardId":12}`
 
 ## Limitações que ainda impedem lançamento
-O backend está em fase de fundação e não foi executado em um projeto Supabase real. Ainda faltam validação de combinações/batida, pontuação e eliminação no servidor, reembaralhamento do descarte quando o monte acaba, ordem inicial/virada e regras de prioridade da variante, reconexão, abandono/timeout, chat/convites, rate limiting, testes SQL/concorrência e integração do Android com URL/projeto e autenticação reais. O descarte atual avança o turno de forma circular e não encerra a rodada por batida. Não apresentar como versão pronta para lançamento.
+O backend está em fase de fundação e não foi executado em um projeto Supabase real. A camada Android de autenticação e chamadas foi preparada, mas ainda precisa ser conectada a URL/chave anon de um projeto real e integrada à interface de salas/mesa. Ainda faltam validação de combinações/batida, pontuação e eliminação no servidor, regras completas da variante, reconexão, abandono/timeout, chat/convites, rate limiting e testes SQL/concorrência. Não apresentar como versão pronta para lançamento.
 
 Nenhum serviço externo foi criado, ativado ou pago por este trabalho.
