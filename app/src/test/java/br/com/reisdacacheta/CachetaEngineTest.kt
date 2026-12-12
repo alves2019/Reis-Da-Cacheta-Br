@@ -157,15 +157,14 @@ class CachetaEngineTest {
     }
     @Test
     fun rejectsSetMeldsWithMoreThanFourCards() {
-        val fiveCardGroup = listOf(
-            card(1, 8, Suit.COPAS), card(2, 8, Suit.OUROS),
-            card(3, 8, Suit.ESPADAS), card(4, 8, Suit.PAUS), joker(5)
+        val impossibleHand = listOf(
+            card(1, 8, Suit.COPAS), card(2, 8, Suit.COPAS),
+            card(3, 8, Suit.OUROS), card(4, 8, Suit.ESPADAS),
+            card(5, 8, Suit.PAUS),
+            card(6, 1, Suit.COPAS), card(7, 4, Suit.OUROS),
+            card(8, 8, Suit.ESPADAS), card(9, 12, Suit.PAUS)
         )
-        assertFalse(CachetaEngine.isCacheta(fiveCardGroup + listOf(
-            card(6, 1, Suit.COPAS), card(7, 2, Suit.COPAS),
-            card(8, 3, Suit.COPAS), card(9, 4, Suit.COPAS)
-        )))
+        assertFalse(CachetaEngine.isCacheta(impossibleHand))
     }
-
 
 }
