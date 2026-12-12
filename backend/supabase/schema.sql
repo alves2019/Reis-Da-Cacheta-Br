@@ -65,11 +65,16 @@ create policy "profile owner manages own profile" on public.profiles for all to 
 
 drop policy if exists "waiting rooms visible" on public.rooms;
 create policy "waiting rooms visible" on public.rooms for select to authenticated using (status='waiting' or exists(select 1 from public.room_players rp where rp.room_id=id and rp.user_id=auth.uid()));
+create or replace function public.is_cacheta_room_member(p_room_id uuid)
+returns boolean language sql stable security definer set search_path=public
+as $ select exists(select 1 from public.room_players where room_id=p_room_id and user_id=auth.uid()) $;
+revoke all on function public.is_cacheta_room_member(uuid) from public;
+grant execute on function public.is_cacheta_room_member(uuid) to authenticated;
 drop policy if exists "players visible to room members" on public.room_players;
-create policy "players visible to room members" on public.room_players for select to authenticated using (exists(select 1 from public.room_players mine where mine.room_id=room_players.room_id and mine.user_id=auth.uid()));
+create policy "players visible to room members" on public.room_players for select to authenticated using (public.is_cacheta_room_member(room_id));
 drop policy if exists "public events visible to room members" on public.game_events;
 create policy "public events visible to room members" on public.game_events for select to authenticated
-  using (exists(select 1 from public.room_players mine where mine.room_id=game_events.room_id and mine.user_id=auth.uid()));
+  using (public.is_cacheta_room_member(room_id));
 -- No client write policies for rooms, seats, sessions, or events. Use validated server functions only.
 
 create or replace function public.create_cacheta_room(p_title text default 'Mesa dos Reis', p_target smallint default 5)
