@@ -26,7 +26,7 @@ import kotlinx.coroutines.delay
 
 private val Felt = Color(0xFF080808)
 private val Table = Color(0xFF1B1B1B)
-private val Gold = Color(0xFFFFFFFF)
+private val Gold = Color(0xFFE3263D)
 private val Cream = Color(0xFFFFFFFF)
 private val Panel = Color(0xFF1B1B1B)
 private val Accent = Color(0xFFE3263D)
