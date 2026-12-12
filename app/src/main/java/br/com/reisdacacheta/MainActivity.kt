@@ -77,6 +77,7 @@ private fun OnlinePanel() {
     var roomId by remember { mutableStateOf<String?>(null) }
     var roomCode by remember { mutableStateOf<String?>(null) }
     var onlineState by remember { mutableStateOf<org.json.JSONObject?>(null) }
+    var lobbyState by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     fun launchTask(message: String, task: suspend () -> Unit) {
@@ -137,6 +138,22 @@ private fun OnlinePanel() {
         } else {
             Text("MESA ONLINE",color=Gold,fontWeight=FontWeight.Bold)
             roomCode?.let { Text("CÓDIGO: "+it,color=Cream,fontSize=24.sp,fontWeight=FontWeight.Black) }
+            OutlinedButton(enabled=!busy,onClick={
+                launchTask("Atualizando sala...") {
+                    lobbyState=CachetaOnline.roomState(session!!,roomId!!)
+                    val players=lobbyState?.optJSONArray("players")
+                    status="Sala atualizada: "+(players?.length() ?: 0)+" jogador(es)."
+                }
+            },modifier=Modifier.fillMaxWidth()) { Text("ATUALIZAR SALA / JOGADORES") }
+            lobbyState?.let { lobby ->
+                val room=lobby.optJSONObject("room")
+                Text((room?.optString("title") ?: "Mesa")+" • "+(room?.optString("status") ?: ""),color=Gold,fontSize=12.sp)
+                val players=lobby.optJSONArray("players")
+                if(players!=null) for(i in 0 until players.length()) {
+                    val player=players.optJSONObject(i) ?: continue
+                    Text("Lugar "+(player.optInt("seat")+1)+" • "+player.optString("userId").take(8)+" • "+(if(player.optBoolean("ready")) "PRONTO" else "AGUARDANDO")+(if(player.optBoolean("isOwner")) " • DONO" else ""),color=Cream,fontSize=11.sp)
+                }
+            }
             Button(enabled=!busy,onClick={
                 launchTask("Marcando como pronto...") {
                     CachetaOnline.setReady(session!!,roomId!!,true); status="Você está pronto. Aguarde os demais."
