@@ -125,3 +125,74 @@ begin
     alter publication supabase_realtime add table public.game_events;
   end if;
 end $$;
+
+-- Authoritative initial deal. Deck and hands are stored only in game_sessions.
+create or replace function public.cacheta_start_game(p_room_id uuid, p_actor uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare
+  v_room public.rooms%rowtype;
+  v_players jsonb;
+  v_player_count integer;
+  v_deck jsonb;
+  v_hands jsonb := '{}'::jsonb;
+  v_hand jsonb;
+  v_player record;
+  v_revision bigint;
+begin
+  select * into v_room from public.rooms where id=p_room_id for update;
+  if not found then raise exception 'room_not_found'; end if;
+  if v_room.owner_id <> p_actor then raise exception 'only_owner_can_start'; end if;
+  if v_room.status <> 'waiting' then raise exception 'room_already_started'; end if;
+  select jsonb_agg(jsonb_build_object('userId',user_id,'seat',seat) order by seat), count(*)
+    into v_players,v_player_count from public.room_players where room_id=p_room_id;
+  if v_player_count < 2 then raise exception 'minimum_two_players'; end if;
+  if exists(select 1 from public.room_players where room_id=p_room_id and not ready and user_id<>p_actor) then
+    raise exception 'players_not_ready';
+  end if;
+  select jsonb_agg(card order by random()) into v_deck
+  from (
+    select jsonb_build_object('id',((copy_no-1)*54+(suit_no-1)*13+rank_no-1),
+      'rank',rank_no,'suit',suit_no,'joker',false) as card
+    from generate_series(1,2) copy_no cross join generate_series(1,4) suit_no cross join generate_series(1,13) rank_no
+    union all
+    select jsonb_build_object('id',(copy_no-1)*54+52+joker_no,'rank',0,'suit',0,'joker',true)
+    from generate_series(1,2) copy_no cross join generate_series(0,1) joker_no
+  ) deck_cards;
+  for v_player in select user_id,seat from public.room_players where room_id=p_room_id order by seat loop
+    select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_hand
+      from jsonb_array_elements(v_deck) with ordinality x(value,ord)
+      where ord > v_player.seat*9 and ord <= (v_player.seat+1)*9;
+    v_hands := jsonb_set(v_hands,array[v_player.user_id::text],v_hand,true);
+  end loop;
+  update public.game_sessions set state=jsonb_build_object(
+    'phase','playing','players',v_players,'hands',v_hands,
+    'stock',(select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) from jsonb_array_elements(v_deck) with ordinality x(value,ord) where ord > v_player_count*9+1),
+    'discard',(select jsonb_build_array(value) from jsonb_array_elements(v_deck) with ordinality x(value,ord) where ord=v_player_count*9+1),
+    'turnSeat',0,'targetPoints',v_room.target_points,'round',1,
+    'scores',(select jsonb_object_agg(user_id::text,v_room.target_points) from public.room_players where room_id=p_room_id)
+  ),revision=revision+1,updated_at=now() where room_id=p_room_id returning revision into v_revision;
+  update public.rooms set status='playing' where id=p_room_id;
+  insert into public.game_events(room_id,revision,actor_id,event_type,public_payload)
+    values(p_room_id,v_revision,p_actor,'game_started',jsonb_build_object('players',v_players,'targetPoints',v_room.target_points));
+  return jsonb_build_object('roomId',p_room_id,'revision',v_revision,'players',v_players,'targetPoints',v_room.target_points,'phase','playing');
+end $$;
+
+create or replace function public.cacheta_player_state(p_room_id uuid, p_actor uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare v_state jsonb; v_hand jsonb;
+begin
+  if not exists(select 1 from public.room_players where room_id=p_room_id and user_id=p_actor) then
+    raise exception 'not_a_room_member';
+  end if;
+  select state into v_state from public.game_sessions where room_id=p_room_id;
+  if v_state is null then raise exception 'game_not_found'; end if;
+  v_hand := coalesce(v_state->'hands'->p_actor::text,'[]'::jsonb);
+  return (v_state - 'hands') || jsonb_build_object('myHand',v_hand);
+end $$;
+
+revoke all on function public.cacheta_start_game(uuid,uuid) from public, anon, authenticated;
+revoke all on function public.cacheta_player_state(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.cacheta_start_game(uuid,uuid) to service_role;
+grant execute on function public.cacheta_player_state(uuid,uuid) to service_role;
