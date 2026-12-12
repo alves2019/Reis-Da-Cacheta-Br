@@ -50,6 +50,9 @@ object CachetaOnline {
     suspend fun createRoom(session: CachetaAuthSession, title: String, targetPoints: Int): JSONObject =
         call(session, JSONObject().put("action", "create_room").put("title", title).put("targetPoints", targetPoints))
 
+    suspend fun listRooms(session: CachetaAuthSession): JSONObject =
+        call(session, JSONObject().put("action", "list_rooms"))
+
     suspend fun joinRoom(session: CachetaAuthSession, code: String): JSONObject =
         call(session, JSONObject().put("action", "join_room").put("code", code.trim().uppercase()))
 
