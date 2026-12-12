@@ -1,0 +1,57 @@
+// Supabase Edge Function: authenticated lobby + private game state gateway.
+// Deploy with: supabase functions deploy cacheta-api
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json" };
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: cors });
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anon || !service) return reply({ error: "server_not_configured" }, 500);
+  const auth = req.headers.get("Authorization");
+  if (!auth?.startsWith("Bearer ")) return reply({ error: "authentication_required" }, 401);
+  const userClient = createClient(url, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+  const { data: { user }, error: authError } = await userClient.auth.getUser();
+  if (authError || !user) return reply({ error: "invalid_session" }, 401);
+  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  try {
+    const body = await req.json();
+    const action = String(body.action ?? "");
+    if (action === "create_room") {
+      const { data, error } = await userClient.rpc("create_cacheta_room", { p_title: String(body.title ?? "Mesa dos Reis").slice(0,40), p_target: Number(body.targetPoints ?? 5) });
+      if (error) throw error;
+      return reply({ room: data?.[0] ?? null });
+    }
+    if (action === "join_room") {
+      const { data, error } = await userClient.rpc("join_cacheta_room", { p_code: String(body.code ?? "").toUpperCase() });
+      if (error) throw error;
+      return reply({ roomId: data });
+    }
+    if (action === "ready") {
+      const { roomId, ready } = body;
+      const { data: membership, error: memberError } = await admin.from("room_players").select("room_id").eq("room_id", roomId).eq("user_id", user.id).maybeSingle();
+      if (memberError || !membership) return reply({ error: "not_a_room_member" }, 403);
+      const { error } = await admin.from("room_players").update({ ready: Boolean(ready) }).eq("room_id", roomId).eq("user_id", user.id);
+      if (error) throw error;
+      return reply({ ok: true });
+    }
+    if (action === "start_game") {
+      const { data, error } = await admin.rpc("cacheta_start_game", { p_room_id: body.roomId, p_actor: user.id });
+      if (error) throw error;
+      return reply({ game: data });
+    }
+    if (action === "my_state") {
+      const { data: member, error: memberError } = await admin.from("room_players").select("seat").eq("room_id", body.roomId).eq("user_id", user.id).maybeSingle();
+      if (memberError || !member) return reply({ error: "not_a_room_member" }, 403);
+      const { data, error } = await admin.rpc("cacheta_player_state", { p_room_id: body.roomId, p_actor: user.id });
+      if (error) throw error;
+      return reply({ state: data });
+    }
+    return reply({ error: "unknown_action" }, 400);
+  } catch (e) {
+    return reply({ error: e instanceof Error ? e.message : "request_failed" }, 400);
+  }
+});
