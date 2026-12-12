@@ -9,8 +9,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 data class CachetaAuthSession(
-    val accessToken: String,
-    val refreshToken: String?,
+    var accessToken: String,
+    var refreshToken: String?,
     val userId: String
 )
 
@@ -84,8 +84,28 @@ object CachetaOnline {
     private suspend fun call(session: CachetaAuthSession, body: JSONObject): JSONObject =
         withContext(Dispatchers.IO) {
             requireConfigured()
-            request("$baseUrl/functions/v1/cacheta-api", "POST", body, session.accessToken)
+            try {
+                request("$baseUrl/functions/v1/cacheta-api", "POST", body, session.accessToken)
+            } catch (error: IllegalStateException) {
+                if (error.message?.contains("(HTTP 401)") != true || !refreshSession(session)) throw error
+                request("$baseUrl/functions/v1/cacheta-api", "POST", body, session.accessToken)
+            }
         }
+
+    // Supabase rotates refresh tokens. Keep the current pair in the live session and retry once.
+    private fun refreshSession(session: CachetaAuthSession): Boolean {
+        val refresh = session.refreshToken?.takeIf { it.isNotBlank() } ?: return false
+        val result = request(
+            "$baseUrl/auth/v1/token?grant_type=refresh_token",
+            "POST",
+            JSONObject().put("refresh_token", refresh),
+            null
+        )
+        val access = result.optString("access_token").takeIf { it.isNotBlank() } ?: return false
+        session.accessToken = access
+        session.refreshToken = result.optString("refresh_token").takeIf { it.isNotBlank() } ?: refresh
+        return true
+    }
 
     private fun requireConfigured() {
         check(isConfigured) {
@@ -122,7 +142,7 @@ object CachetaOnline {
                     .ifBlank { response.optString("message") }
                     .ifBlank { response.optString("error_description") }
                     .ifBlank { response.optString("error") }
-                    .ifBlank { "Falha de conexão (HTTP $status)." }
+                    .ifBlank { "Falha de conexão" } + " (HTTP $status)"
                 throw IllegalStateException(message)
             }
             return response
