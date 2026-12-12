@@ -104,7 +104,7 @@ private fun OnlinePanel() {
                     lobbyState = latestLobby
                     roomCode = latestLobby.optJSONObject("room")?.optString("code")?.takeIf { it.isNotBlank() }
                     val roomStatus = latestLobby.optJSONObject("room")?.optString("status")
-                    if (roomStatus == "playing") {
+                    if (roomStatus == "playing" || roomStatus == "finished") {
                         val latestGame = CachetaOnline.myState(currentSession, currentRoom).optJSONObject("state")
                         if (latestGame != null) onlineState = latestGame
                     }
