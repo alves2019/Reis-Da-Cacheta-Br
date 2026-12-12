@@ -237,6 +237,10 @@ declare
   v_count integer;
   v_revision bigint;
   v_next_seat integer;
+  v_scores jsonb;
+  v_player record;
+  v_remaining integer := 0;
+  v_phase text;
 begin
   select seat into v_seat from public.room_players where room_id=p_room_id and user_id=p_actor;
   if v_seat is null then raise exception 'not_a_room_member'; end if;
@@ -289,13 +293,34 @@ begin
     select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_new_hand
       from jsonb_array_elements(v_hand) with ordinality x(value,ord) where (value->>'id')::integer<>p_card_id;
     v_new_discard := v_discard || jsonb_build_array(v_card);
-    v_next_seat := public.cacheta_next_turn_seat(p_room_id,v_seat);
-    update public.game_sessions set state=jsonb_set(
-      jsonb_set(jsonb_set(state,'{hands}',jsonb_set(state->'hands',array[p_actor::text],v_new_hand,true)),
-      '{discard}',v_new_discard),'{turnSeat}',to_jsonb(v_next_seat)) || jsonb_build_object('mustDiscard',false),
-      revision=revision+1,updated_at=now() where room_id=p_room_id returning revision into v_revision;
-    insert into public.game_events(room_id,revision,actor_id,event_type,public_payload)
-      values(p_room_id,v_revision,p_actor,'card_discarded',jsonb_build_object('seat',v_seat,'cardCount',jsonb_array_length(v_new_hand)));
+    -- A nine-card bat is checked by the server immediately after discard.
+    if jsonb_array_length(v_new_hand)=9 and public.cacheta_is_valid_hand(v_new_hand) then
+      v_scores:=coalesce(v_session.state->'scores','{}'::jsonb);
+      for v_player in select user_id from public.room_players where room_id=p_room_id loop
+        if v_player.user_id<>p_actor then
+          v_scores:=jsonb_set(v_scores,array[v_player.user_id::text],
+            to_jsonb(greatest(0,coalesce((v_scores->>v_player.user_id::text)::integer,0)-1)),true);
+        end if;
+        if coalesce((v_scores->>v_player.user_id::text)::integer,0)>0 then v_remaining:=v_remaining+1; end if;
+      end loop;
+      v_phase:=case when v_remaining<=1 then 'finished' else 'round_finished' end;
+      update public.game_sessions set state=jsonb_set(
+        jsonb_set(jsonb_set(state,'{hands}',jsonb_set(state->'hands',array[p_actor::text],v_new_hand,true)),
+        '{discard}',v_new_discard),'{scores}',v_scores) || jsonb_build_object(
+          'phase',v_phase,'winnerId',p_actor,'winningCards',9,'mustDiscard',false),
+        revision=revision+1,updated_at=now() where room_id=p_room_id returning revision into v_revision;
+      if v_phase='finished' then update public.rooms set status='finished' where id=p_room_id; end if;
+      insert into public.game_events(room_id,revision,actor_id,event_type,public_payload)
+        values(p_room_id,v_revision,p_actor,'bat_nine',jsonb_build_object('seat',v_seat,'penalty',1,'scores',v_scores,'phase',v_phase));
+    else
+      v_next_seat := public.cacheta_next_turn_seat(p_room_id,v_seat);
+      update public.game_sessions set state=jsonb_set(
+        jsonb_set(jsonb_set(state,'{hands}',jsonb_set(state->'hands',array[p_actor::text],v_new_hand,true)),
+        '{discard}',v_new_discard),'{turnSeat}',to_jsonb(v_next_seat)) || jsonb_build_object('mustDiscard',false),
+        revision=revision+1,updated_at=now() where room_id=p_room_id returning revision into v_revision;
+      insert into public.game_events(room_id,revision,actor_id,event_type,public_payload)
+        values(p_room_id,v_revision,p_actor,'card_discarded',jsonb_build_object('seat',v_seat,'cardCount',jsonb_array_length(v_new_hand)));
+    end if;
   else
     raise exception 'invalid_game_action';
   end if;
