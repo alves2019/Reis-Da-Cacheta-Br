@@ -20,6 +20,85 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     const action = String(body.action ?? "");
+    if (action === "list_clubs") {
+      const { data, error } = await userClient.from("clubs")
+        .select("id,name,description,is_public,owner_id,created_at")
+        .eq("is_public", true).order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      return reply({ clubs: data ?? [] });
+    }
+    if (action === "create_club") {
+      const name = String(body.name ?? "").trim().slice(0,40);
+      if (name.length < 3) return reply({ error: "club_name_too_short" }, 400);
+      const { data, error } = await userClient.from("clubs")
+        .insert({ name, description: String(body.description ?? "").slice(0,240),
+          owner_id: user.id, is_public: body.isPublic !== false })
+        .select("id,name,description,is_public,owner_id,created_at").single();
+      if (error) throw error;
+      return reply({ club: data });
+    }
+    if (action === "list_tournaments") {
+      const { data, error } = await userClient.from("tournaments")
+        .select("id,title,description,status,starts_at,max_players,club_id,created_at")
+        .in("status", ["registration","in_progress"])
+        .order("starts_at", { ascending: true, nullsFirst: false }).limit(50);
+      if (error) throw error;
+      return reply({ tournaments: data ?? [] });
+    }
+    if (action === "create_tournament") {
+      const title = String(body.title ?? "").trim().slice(0,60);
+      if (title.length < 3) return reply({ error: "tournament_title_too_short" }, 400);
+      const { data, error } = await userClient.from("tournaments")
+        .insert({ title, description: String(body.description ?? "").slice(0,500),
+          created_by: user.id, max_players: Math.min(128, Math.max(4, Number(body.maxPlayers ?? 16))) })
+        .select("id,title,description,status,starts_at,max_players,created_at").single();
+      if (error) throw error;
+      return reply({ tournament: data });
+    }
+    if (action === "join_tournament") {
+      const tournamentId = String(body.tournamentId ?? "");
+      const { data: tournament, error: tournamentError } = await userClient.from("tournaments")
+        .select("id,status,max_players").eq("id", tournamentId).maybeSingle();
+      if (tournamentError) throw tournamentError;
+      if (!tournament || tournament.status !== "registration") return reply({ error: "tournament_closed" }, 409);
+      const { count, error: countError } = await userClient.from("tournament_entries")
+        .select("user_id", { count: "exact", head: true }).eq("tournament_id", tournamentId);
+      if (countError) throw countError;
+      if ((count ?? 0) >= tournament.max_players) return reply({ error: "tournament_full" }, 409);
+      const { error } = await userClient.from("tournament_entries")
+        .insert({ tournament_id: tournamentId, user_id: user.id });
+      if (error && !String(error.message).includes("duplicate")) throw error;
+      return reply({ ok: true });
+    }
+    if (action === "leaderboard") {
+      const { data, error } = await userClient.from("player_stats")
+        .select("user_id,games_played,games_won,points_scored,updated_at")
+        .order("games_won", { ascending: false }).order("points_scored", { ascending: false }).limit(50);
+      if (error) throw error;
+      return reply({ ranking: data ?? [] });
+    }
+    if (action === "send_chat") {
+      const roomId = body.roomId ? String(body.roomId) : null;
+      const clubId = body.clubId ? String(body.clubId) : null;
+      const message = String(body.message ?? "").trim().slice(0,500);
+      if ((!roomId && !clubId) || (roomId && clubId) || !message) return reply({ error: "invalid_chat_message" }, 400);
+      const { data, error } = await userClient.from("chat_messages")
+        .insert({ room_id: roomId, club_id: clubId, sender_id: user.id, body: message })
+        .select("id,room_id,club_id,sender_id,body,created_at").single();
+      if (error) throw error;
+      return reply({ message: data });
+    }
+    if (action === "list_chat") {
+      const roomId = body.roomId ? String(body.roomId) : null;
+      const clubId = body.clubId ? String(body.clubId) : null;
+      if ((!roomId && !clubId) || (roomId && clubId)) return reply({ error: "invalid_chat_context" }, 400);
+      let query = userClient.from("chat_messages").select("id,sender_id,body,created_at")
+        .order("created_at", { ascending: false }).limit(50);
+      query = roomId ? query.eq("room_id", roomId) : query.eq("club_id", clubId);
+      const { data, error } = await query;
+      if (error) throw error;
+      return reply({ messages: (data ?? []).reverse() });
+    }
     if (action === "create_room") {
       const { data, error } = await userClient.rpc("create_cacheta_room", { p_title: String(body.title ?? "Mesa dos Reis").slice(0,40), p_target: Number(body.targetPoints ?? 5) });
       if (error) throw error;
