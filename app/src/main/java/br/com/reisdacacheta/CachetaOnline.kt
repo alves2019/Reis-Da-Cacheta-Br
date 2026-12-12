@@ -52,6 +52,9 @@ object CachetaOnline {
     suspend fun joinRoom(session: CachetaAuthSession, code: String): JSONObject =
         call(session, JSONObject().put("action", "join_room").put("code", code.trim().uppercase()))
 
+    suspend fun roomState(session: CachetaAuthSession, roomId: String): JSONObject =
+        call(session, JSONObject().put("action", "room_state").put("roomId", roomId))
+
     suspend fun setReady(session: CachetaAuthSession, roomId: String, ready: Boolean): JSONObject =
         call(session, JSONObject().put("action", "ready").put("roomId", roomId).put("ready", ready))
 
