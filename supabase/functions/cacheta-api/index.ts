@@ -30,6 +30,22 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return reply({ roomId: data });
     }
+    if (action === "room_state") {
+      const { data: room, error: roomError } = await admin.from("rooms")
+        .select("id,code,title,status,target_points,owner_id")
+        .eq("id", body.roomId).maybeSingle();
+      if (roomError) throw roomError;
+      if (!room) return reply({ error: "room_not_found" }, 404);
+      const { data: players, error: playersError } = await admin.from("room_players")
+        .select("user_id,seat,ready").eq("room_id", body.roomId).order("seat");
+      if (playersError) throw playersError;
+      if (!(players ?? []).some((player) => player.user_id === user.id))
+        return reply({ error: "not_a_room_member" }, 403);
+      return reply({ room, players: (players ?? []).map((player) => ({
+        userId: player.user_id, seat: player.seat, ready: player.ready,
+        isOwner: player.user_id === room.owner_id
+      })) });
+    }
     if (action === "ready") {
       const { roomId, ready } = body;
       const { data: membership, error: memberError } = await admin.from("room_players").select("room_id").eq("room_id", roomId).eq("user_id", user.id).maybeSingle();
