@@ -196,3 +196,73 @@ revoke all on function public.cacheta_start_game(uuid,uuid) from public, anon, a
 revoke all on function public.cacheta_player_state(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.cacheta_start_game(uuid,uuid) to service_role;
 grant execute on function public.cacheta_player_state(uuid,uuid) to service_role;
+
+-- Transactional turn actions: draw from stock/discard, then discard one card.
+create or replace function public.cacheta_apply_action(p_room_id uuid,p_actor uuid,p_action text,p_card_id integer default -1)
+returns jsonb language plpgsql security definer set search_path=public
+as $$
+declare
+  v_session public.game_sessions%rowtype;
+  v_seat integer;
+  v_hand jsonb;
+  v_stock jsonb;
+  v_discard jsonb;
+  v_card jsonb;
+  v_new_hand jsonb;
+  v_new_stock jsonb;
+  v_new_discard jsonb;
+  v_turn integer;
+  v_count integer;
+  v_revision bigint;
+begin
+  select seat into v_seat from public.room_players where room_id=p_room_id and user_id=p_actor;
+  if v_seat is null then raise exception 'not_a_room_member'; end if;
+  select * into v_session from public.game_sessions where room_id=p_room_id for update;
+  if not found or v_session.state->>'phase' <> 'playing' then raise exception 'game_not_active'; end if;
+  v_turn := (v_session.state->>'turnSeat')::integer;
+  if v_turn <> v_seat then raise exception 'not_your_turn'; end if;
+  v_hand := coalesce(v_session.state->'hands'->p_actor::text,'[]'::jsonb);
+  v_stock := coalesce(v_session.state->'stock','[]'::jsonb);
+  v_discard := coalesce(v_session.state->'discard','[]'::jsonb);
+  if p_action in ('draw_stock','draw_discard') then
+    if coalesce((v_session.state->>'mustDiscard')::boolean,false) then raise exception 'must_discard_first'; end if;
+    if p_action='draw_stock' then
+      v_count := jsonb_array_length(v_stock);
+      if v_count=0 then raise exception 'stock_empty'; end if;
+      v_card := v_stock->(v_count-1);
+      select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_new_stock
+        from jsonb_array_elements(v_stock) with ordinality x(value,ord) where ord<v_count;
+      v_new_discard := v_discard;
+    else
+      v_count := jsonb_array_length(v_discard);
+      if v_count=0 then raise exception 'discard_empty'; end if;
+      v_card := v_discard->(v_count-1);
+      select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_new_discard
+        from jsonb_array_elements(v_discard) with ordinality x(value,ord) where ord<v_count;
+      v_new_stock := v_stock;
+    end if;
+    v_new_hand := v_hand || jsonb_build_array(v_card);
+    update public.game_sessions set state=jsonb_set(jsonb_set(jsonb_set(state,'{hands}',jsonb_set(state->'hands',array[p_actor::text],v_new_hand,true)),'{stock}',coalesce(v_new_stock,v_stock)),'{discard}',coalesce(v_new_discard,v_discard)) || jsonb_build_object('mustDiscard',true),
+      revision=revision+1,updated_at=now() where room_id=p_room_id returning revision into v_revision;
+    insert into public.game_events(room_id,revision,actor_id,event_type,public_payload)
+      values(p_room_id,v_revision,p_actor,p_action,jsonb_build_object('seat',v_seat,'cardCount',jsonb_array_length(v_new_hand)));
+  elsif p_action='discard' then
+    if not coalesce((v_session.state->>'mustDiscard')::boolean,false) then raise exception 'draw_before_discard'; end if;
+    select value into v_card from jsonb_array_elements(v_hand) value where (value->>'id')::integer=p_card_id limit 1;
+    if v_card is null then raise exception 'card_not_in_hand'; end if;
+    select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_new_hand
+      from jsonb_array_elements(v_hand) with ordinality x(value,ord) where (value->>'id')::integer<>p_card_id;
+    v_new_discard := v_discard || jsonb_build_array(v_card);
+    select count(*) into v_count from public.room_players where room_id=p_room_id;
+    update public.game_sessions set state=jsonb_set(jsonb_set(jsonb_set(state,'{hands}',jsonb_set(state->'hands',array[p_actor::text],v_new_hand,true)),'{discard}',v_new_discard),'{turnSeat}',to_jsonb((v_seat+1)%v_count)) || jsonb_build_object('mustDiscard',false),
+      revision=revision+1,updated_at=now() where room_id=p_room_id returning revision into v_revision;
+    insert into public.game_events(room_id,revision,actor_id,event_type,public_payload)
+      values(p_room_id,v_revision,p_actor,'card_discarded',jsonb_build_object('seat',v_seat,'cardCount',jsonb_array_length(v_new_hand)));
+  else
+    raise exception 'invalid_game_action';
+  end if;
+  return jsonb_build_object('revision',v_revision,'nextTurnSeat',case when p_action='discard' then (v_seat+1)%greatest((select count(*) from public.room_players where room_id=p_room_id),1) else v_seat end);
+end $$;
+
+revoke all on function public.cacheta_apply_action(uuid,uuid,text,integer) from public,anon,authenticated;
+grant execute on function public.cacheta_apply_action(uuid,uuid,text,integer) to service_role;
