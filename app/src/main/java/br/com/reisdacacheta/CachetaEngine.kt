@@ -12,11 +12,11 @@ data class GameState(
     val players: List<Player>, val stock: List<Card>, val discard: List<Card>,
     val turn: Int = 0, val selected: Int? = null, val mustDiscard: Boolean = false,
     val message: String = "Sua vez: compre uma carta.", val finished: Boolean = false,
-    val round: Int = 1
+    val round: Int = 1, val targetPoints: Int = 5, val matchFinished: Boolean = false
 )
 
 object CachetaEngine {
-    fun newGame(): GameState {
+    fun newGame(targetPoints: Int = 5): GameState {
         val cards = buildList {
             var id = 0
             repeat(2) {
@@ -27,9 +27,35 @@ object CachetaEngine {
         val hands = listOf(cards.take(9), cards.drop(9).take(9))
         val stock = cards.drop(18)
         return GameState(
-            players = listOf(Player("Você", hands[0]), Player("Computador", hands[1], bot = true)),
-            stock = stock.drop(1), discard = listOf(stock.first()), message = "Compre do monte ou pegue o descarte."
+            players = listOf(Player("Você", hands[0], points = targetPoints), Player("Computador", hands[1], points = targetPoints, bot = true)),
+            stock = stock.drop(1), discard = listOf(stock.first()), message = "Compre do monte ou pegue o descarte.", targetPoints = targetPoints
         )
+    }
+
+    fun nextRound(s: GameState): GameState {
+        if (!s.finished || s.matchFinished || s.players.count { it.points > 0 } < 2) return s
+        val dealt = newGame(s.targetPoints)
+        val players = dealt.players.mapIndexed { index, fresh ->
+            val old = s.players[index]
+            fresh.copy(name = old.name, points = old.points, bot = old.bot)
+        }
+        return dealt.copy(players = players, round = s.round + 1,
+            message = "Rodada ${s.round + 1}. Sua vez: compre uma carta.")
+    }
+
+    private fun finishRound(s: GameState, winnerIndex: Int, winningCards: Int): GameState {
+        val penalty = if (winningCards >= 10) 2 else 1
+        val updated = s.players.mapIndexed { index, player ->
+            if (index == winnerIndex || player.points <= 0) player
+            else player.copy(points = (player.points - penalty).coerceAtLeast(0))
+        }
+        val remaining = updated.filter { it.points > 0 }
+        val matchOver = remaining.size <= 1
+        val winner = remaining.firstOrNull()?.name ?: updated[winnerIndex].name
+        val result = if (matchOver) "PARTIDA ENCERRADA: $winner venceu!" else
+            "${updated[winnerIndex].name} bateu com $winningCards cartas. Adversários perdem $penalty ponto(s)."
+        return s.copy(players = updated, finished = true, matchFinished = matchOver,
+            mustDiscard = false, message = result)
     }
 
     fun drawStock(s: GameState): GameState {
@@ -45,7 +71,7 @@ object CachetaEngine {
     }
     fun batWithTen(s: GameState): GameState {
         if (s.finished || !s.mustDiscard || s.players[0].hand.size != 10 || !isCacheta(s.players[0].hand)) return s
-        return s.copy(finished = true, mustDiscard = false, message = "VOCÊ BATEU COM 10 CARTAS! Vitória na rodada.")
+        return finishRound(s, winnerIndex = 0, winningCards = 10)
     }
 
     fun discard(s: GameState, cardId: Int): GameState {
@@ -53,8 +79,7 @@ object CachetaEngine {
         val hand = s.players[0].hand
         val card = hand.firstOrNull { it.id == cardId } ?: return s
         val nextHand = hand.filterNot { it.id == cardId }
-        if (isCacheta(nextHand)) return s.copy(players = s.players.toMutableList().also { it[0] = it[0].copy(hand = nextHand) },
-            discard = s.discard + card, finished = true, message = "VOCÊ BATEU! Vitória na rodada.")
+        if (isCacheta(nextHand)) return finishRound(s.copy(players = s.players.toMutableList().also { it[0] = it[0].copy(hand = nextHand) }, discard = s.discard + card), winnerIndex = 0, winningCards = 9)
         var n = s.copy(players = s.players.toMutableList().also { it[0] = it[0].copy(hand = nextHand) },
             discard = s.discard + card, mustDiscard = false, selected = null, turn = 1, message = "Vez do computador…")
         n = botTurn(n)
@@ -71,8 +96,7 @@ object CachetaEngine {
         val newStock = if (takeDiscard) s.stock else s.stock.dropLast(1)
         val chosen = chooseDiscard(hand)
         val finalHand = hand.filterNot { it.id == chosen.id }
-        return if (isCacheta(finalHand)) s.copy(players = s.players.toMutableList().also { it[1] = bot.copy(hand = finalHand) },
-            stock = newStock, discard = newDiscard + chosen, finished = true, message = "O computador bateu. Rodada encerrada.")
+        return if (isCacheta(finalHand)) finishRound(s.copy(players = s.players.toMutableList().also { it[1] = bot.copy(hand = finalHand) }, stock = newStock, discard = newDiscard + chosen), winnerIndex = 1, winningCards = 9)
         else s.copy(players = s.players.toMutableList().also { it[1] = bot.copy(hand = finalHand) },
             stock = newStock, discard = newDiscard + chosen, turn = 0)
     }
