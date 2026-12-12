@@ -177,7 +177,7 @@ private fun OnlinePanel() {
                 }) { Text("CADASTRAR") }
             }
         } else if (roomId == null) {
-            Text("Conta conectada",color=Cream,fontSize=12.sp)
+            Text("Conta conectada • mesas para até 10 jogadores",color=Cream,fontSize=12.sp)
             OutlinedTextField(value=title,onValueChange={title=it},label={Text("Nome da mesa")},singleLine=true,modifier=Modifier.fillMaxWidth())
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected=target==5,onClick={target=5},label={Text("5 pontos")})
@@ -213,9 +213,9 @@ private fun OnlinePanel() {
                     Row(Modifier.fillMaxWidth().background(Color(0xFF242424),RoundedCornerShape(12.dp)).border(1.dp,Color(0xFFB51224),RoundedCornerShape(12.dp)).padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(room.optString("title","Mesa dos Reis"),color=Color.White,fontWeight=FontWeight.Bold,fontSize=12.sp)
-                            Text(room.optString("code")+" • "+room.optInt("playerCount")+"/5 jogadores • "+room.optInt("target_points")+" pontos",color=Color(0xFFFFDDE1),fontSize=10.sp)
+                            Text(room.optString("code")+" • "+room.optInt("playerCount")+"/"+room.optInt("max_players",10)+" jogadores • "+room.optInt("target_points")+" pontos",color=Color(0xFFFFDDE1),fontSize=10.sp)
                         }
-                        Button(enabled=!busy && room.optInt("playerCount")<5,onClick={ launchTask("Entrando na mesa...") { val result=CachetaOnline.joinRoom(session!!,room.optString("code")); roomId=result.optString("roomId").takeIf{it.isNotBlank()}; if(roomId!=null) { lobbyState=CachetaOnline.roomState(session!!,roomId!!); status="Você entrou na mesa." } } },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB51224),contentColor=Color.White)) { Text("ENTRAR",fontSize=10.sp) }
+                        Button(enabled=!busy && room.optInt("playerCount")<room.optInt("max_players",10),onClick={ launchTask("Entrando na mesa...") { val result=CachetaOnline.joinRoom(session!!,room.optString("code")); roomId=result.optString("roomId").takeIf{it.isNotBlank()}; if(roomId!=null) { lobbyState=CachetaOnline.roomState(session!!,roomId!!); status="Você entrou na mesa." } } },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB51224),contentColor=Color.White)) { Text("ENTRAR",fontSize=10.sp) }
                     }
                     Spacer(Modifier.height(6.dp))
                 }
