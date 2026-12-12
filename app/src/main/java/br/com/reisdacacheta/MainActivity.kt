@@ -38,7 +38,7 @@ private fun CachetaApp() {
     var targetPoints by remember { mutableStateOf(5) }
     Surface(Modifier.fillMaxSize(), color=Felt) {
         if (game == null) {
-            Column(Modifier.fillMaxSize().padding(26.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(26.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.Center) {
                 Text("♛", color=Gold, fontSize=72.sp)
                 Text("REIS DA CACHETA", color=Gold, fontSize=29.sp, fontWeight=FontWeight.Black)
                 Text("A mesa é sua.", color=Cream, fontSize=16.sp)
@@ -141,6 +141,7 @@ private fun OnlinePanel() {
             OutlinedButton(enabled=!busy,onClick={
                 launchTask("Atualizando sala...") {
                     lobbyState=CachetaOnline.roomState(session!!,roomId!!)
+                    roomCode=lobbyState?.optJSONObject("room")?.optString("code")?.takeIf{it.isNotBlank()}
                     val players=lobbyState?.optJSONArray("players")
                     status="Sala atualizada: "+(players?.length() ?: 0)+" jogador(es)."
                 }
