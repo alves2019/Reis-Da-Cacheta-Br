@@ -270,6 +270,15 @@ private fun OnlinePanel() {
                         }
                     }
                 }
+                if (hand?.length() == 10 && mustDiscard) {
+                    Button(enabled=!busy && myTurn,onClick={
+                        launchTask("Validando batida com 10 cartas...") {
+                            CachetaOnline.batTen(session!!,roomId!!)
+                            onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
+                            status="Batida registrada."
+                        }
+                    },modifier=Modifier.fillMaxWidth()) { Text("BATER COM 10 CARTAS") }
+                }
             }
             TextButton(onClick={roomId=null;roomCode=null;onlineState=null;status="Você saiu da mesa."}) { Text("VOLTAR",color=Cream) }
         }
