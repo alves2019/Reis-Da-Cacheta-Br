@@ -225,6 +225,23 @@ private fun OnlinePanel() {
                     else -> state.optString("phase").uppercase()
                 }
                 Text(phaseLabel,color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                val isRoomOwner = lobbyPlayers?.let { players ->
+                    (0 until players.length()).any { index ->
+                        players.optJSONObject(index)?.let {
+                            it.optString("userId") == session?.userId && it.optBoolean("isOwner")
+                        } == true
+                    }
+                } == true
+                if (state.optString("phase") == "round_finished" && isRoomOwner) {
+                    Button(enabled=!busy,onClick={
+                        launchTask("Preparando próxima rodada...") {
+                            CachetaOnline.nextRound(session!!,roomId!!)
+                            onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
+                            lobbyState=CachetaOnline.roomState(session!!,roomId!!)
+                            status="Próxima rodada iniciada."
+                        }
+                    },modifier=Modifier.fillMaxWidth()) { Text("INICIAR PRÓXIMA RODADA") }
+                }
                 val top=discard?.optJSONObject((discard.length()-1).coerceAtLeast(0))
                 Text("Descarte: "+(top?.let{onlineCardLabel(it)} ?: "vazio"),color=Gold)
                 val mustDiscard=state.optBoolean("mustDiscard",false)
