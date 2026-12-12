@@ -41,7 +41,7 @@ private fun CachetaApp() {
                 Text("REIS DA CACHETA", color=Gold, fontSize=29.sp, fontWeight=FontWeight.Black)
                 Text("A mesa é sua.", color=Cream, fontSize=16.sp)
                 Spacer(Modifier.height(42.dp))
-                Button(onClick={game=CachetaEngine.newGame()}, modifier=Modifier.fillMaxWidth().height(54.dp), colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt), shape=RoundedCornerShape(14.dp)) { Text("JOGAR AGORA", fontWeight=FontWeight.Black) }
+                Button(onClick={game=CachetaEngine.newGame(5)}, modifier=Modifier.fillMaxWidth().height(54.dp), colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt), shape=RoundedCornerShape(14.dp)) { Text("JOGAR AGORA", fontWeight=FontWeight.Black) }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick={showRules=true}, modifier=Modifier.fillMaxWidth()) { Text("COMO JOGAR", color=Cream) }
                 Spacer(Modifier.height(20.dp))
@@ -60,10 +60,11 @@ private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Uni
             Text("♛ REIS DA CACHETA", color=Gold, fontWeight=FontWeight.Black, fontSize=18.sp)
             TextButton(onClick=onExit) { Text("SAIR", color=Cream) }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
+        Text("PARTIDA • ${state.round}ª RODADA • META ${state.targetPoints} PONTOS", color=Cream.copy(alpha=.8f), fontSize=11.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween) {
-            PlayerBadge("COMPUTADOR",state.players[1].hand.size,true)
-            PlayerBadge("VOCÊ",me.hand.size,false)
+            PlayerBadge("COMPUTADOR • ${state.players[1].points} pts",state.players[1].hand.size,true)
+            PlayerBadge("VOCÊ • ${me.points} pts",me.hand.size,false)
         }
         Spacer(Modifier.height(18.dp))
         Box(Modifier.fillMaxWidth().weight(1f).background(Table,RoundedCornerShape(24.dp)).padding(14.dp), contentAlignment=Alignment.Center) {
@@ -89,7 +90,7 @@ private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Uni
                 }
                 if(state.finished) {
                     Text(if(state.message.contains("VOCÊ")) "🏆 VITÓRIA!" else "RODADA ENCERRADA",color=Gold,fontSize=23.sp,fontWeight=FontWeight.Black)
-                    Button(onClick={onGame(CachetaEngine.newGame())},colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt)) { Text("NOVA RODADA") }
+                    if (!state.matchFinished) Button(onClick={onGame(CachetaEngine.nextRound(state))},colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt)) { Text("PRÓXIMA RODADA") }
                 } else Text(if(state.mustDiscard) "TOQUE EM UMA CARTA PARA DESCARTAR" else "COMPRE UMA CARTA PARA JOGAR",color=Gold,fontSize=12.sp,fontWeight=FontWeight.Bold)
             }
         }
