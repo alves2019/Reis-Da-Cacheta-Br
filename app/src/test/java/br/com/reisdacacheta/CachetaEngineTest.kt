@@ -1,0 +1,83 @@
+package br.com.reisdacacheta
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CachetaEngineTest {
+    private fun card(id: Int, rank: Int, suit: Suit) = Card(id, rank, suit)
+    private fun joker(id: Int) = Card(id, 0, null, joker = true)
+
+    @Test
+    fun newGameDealsNineCardsAndPreservesAllCards() {
+        val state = CachetaEngine.newGame()
+
+        assertEquals(9, state.players[0].hand.size)
+        assertEquals(9, state.players[1].hand.size)
+        assertEquals(108, state.players.sumOf { it.hand.size } + state.stock.size + state.discard.size)
+        assertEquals(1, state.discard.size)
+        assertFalse(state.mustDiscard)
+    }
+
+    @Test
+    fun recognizesThreeRunsAndSetsAsACompleteCacheta() {
+        val hand = listOf(
+            card(1, 1, Suit.COPAS), card(2, 2, Suit.COPAS), card(3, 3, Suit.COPAS),
+            card(4, 5, Suit.OUROS), card(5, 5, Suit.COPAS), card(6, 5, Suit.ESPADAS),
+            card(7, 9, Suit.PAUS), card(8, 10, Suit.PAUS), card(9, 11, Suit.PAUS)
+        )
+
+        assertTrue(CachetaEngine.isCacheta(hand))
+    }
+
+    @Test
+    fun rejectsNineCardsThatCannotBePartitionedIntoMelds() {
+        val hand = listOf(
+            card(1, 1, Suit.COPAS), card(2, 4, Suit.COPAS), card(3, 8, Suit.COPAS),
+            card(4, 2, Suit.OUROS), card(5, 6, Suit.OUROS), card(6, 10, Suit.OUROS),
+            card(7, 3, Suit.ESPADAS), card(8, 7, Suit.ESPADAS), card(9, 11, Suit.ESPADAS)
+        )
+
+        assertFalse(CachetaEngine.isCacheta(hand))
+    }
+
+    @Test
+    fun jokerCanCompleteASequence() {
+        val hand = listOf(
+            card(1, 7, Suit.ESPADAS), joker(2), card(3, 9, Suit.ESPADAS),
+            card(4, 2, Suit.OUROS), card(5, 2, Suit.COPAS), card(6, 2, Suit.PAUS),
+            card(7, 11, Suit.COPAS), card(8, 12, Suit.COPAS), card(9, 13, Suit.COPAS)
+        )
+
+        assertTrue(CachetaEngine.isCacheta(hand))
+    }
+
+    @Test
+    fun drawAndDiscardReturnTheTurnToTheHumanPlayer() {
+        val initial = CachetaEngine.newGame()
+        val drawn = CachetaEngine.drawStock(initial)
+
+        assertEquals(10, drawn.players[0].hand.size)
+        assertEquals(initial.stock.size - 1, drawn.stock.size)
+        assertTrue(drawn.mustDiscard)
+
+        val discarded = CachetaEngine.discard(drawn, drawn.players[0].hand.first().id)
+
+        assertEquals(9, discarded.players[0].hand.size)
+        assertEquals(0, discarded.turn)
+        assertFalse(discarded.mustDiscard)
+        assertNotEquals(initial, discarded)
+    }
+
+    @Test
+    fun cannotDiscardBeforeDrawingOrDiscardACardNotInHand() {
+        val initial = CachetaEngine.newGame()
+
+        assertEquals(initial, CachetaEngine.discard(initial, initial.players[0].hand.first().id))
+
+        val drawn = CachetaEngine.drawStock(initial)
+        assertEquals(drawn, CachetaEngine.discard(drawn, -999))
+    }
+}
