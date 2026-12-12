@@ -54,12 +54,157 @@ private fun CachetaApp() {
                 Button(onClick={game=CachetaEngine.newGame(targetPoints)}, modifier=Modifier.fillMaxWidth().height(54.dp), colors=ButtonDefaults.buttonColors(containerColor=Gold,contentColor=Felt), shape=RoundedCornerShape(14.dp)) { Text("JOGAR AGORA", fontWeight=FontWeight.Black) }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick={showRules=true}, modifier=Modifier.fillMaxWidth()) { Text("COMO JOGAR", color=Cream) }
+                Spacer(Modifier.height(18.dp))
+                OnlinePanel()
                 Spacer(Modifier.height(20.dp))
                 Text("MODO TREINO • 1 jogador + computador", color=Cream.copy(alpha=.65f), fontSize=12.sp)
             }
         } else GameTable(game!!, onGame={game=it}, onExit={game=null})
         if (showRules) AlertDialog(onDismissRequest={showRules=false}, title={Text("Regras básicas")}, text={Text("Cada jogador recebe 9 cartas. Na sua vez, compre uma carta do monte ou do descarte e depois descarte uma carta. O objetivo é organizar as 9 cartas em trincas ou sequências válidas para bater. Esta versão é um modo de treino local contra o computador.")}, confirmButton={TextButton(onClick={showRules=false}){Text("ENTENDI")}})
     }
+}
+
+
+@Composable
+private fun OnlinePanel() {
+    val scope = rememberCoroutineScope()
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("Mesa dos Reis") }
+    var target by remember { mutableStateOf(5) }
+    var session by remember { mutableStateOf<CachetaAuthSession?>(null) }
+    var roomId by remember { mutableStateOf<String?>(null) }
+    var roomCode by remember { mutableStateOf<String?>(null) }
+    var onlineState by remember { mutableStateOf<org.json.JSONObject?>(null) }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    fun launchTask(message: String, task: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        status = message
+        scope.launch {
+            try { task() } catch (e: Exception) { status = e.message ?: "Falha na conexão." }
+            busy = false
+        }
+    }
+    Column(Modifier.fillMaxWidth().background(Table, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        Text("MODO ONLINE", color=Gold, fontWeight=FontWeight.Black, fontSize=17.sp)
+        if (!CachetaOnline.isConfigured) {
+            Text("Partidas online aguardam a configuração do servidor. O modo treino já pode ser usado.", color=Cream, fontSize=12.sp)
+        } else if (session == null) {
+            OutlinedTextField(value=email,onValueChange={email=it},label={Text("E-mail")},singleLine=true,modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(value=password,onValueChange={password=it},label={Text("Senha")},singleLine=true,modifier=Modifier.fillMaxWidth())
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Button(enabled=!busy && email.isNotBlank() && password.length>=6,onClick={
+                    launchTask("Entrando...") {
+                        session=CachetaOnline.signIn(email,password); status="Login realizado."
+                    }
+                }) { Text("ENTRAR") }
+                OutlinedButton(enabled=!busy && email.isNotBlank() && password.length>=6,onClick={
+                    launchTask("Criando conta...") {
+                        val created=CachetaOnline.signUp(email,password)
+                        if (created != null) { session=created; status="Conta criada e conectada." }
+                        else status="Conta criada. Confirme o e-mail e depois entre."
+                    }
+                }) { Text("CADASTRAR") }
+            }
+        } else if (roomId == null) {
+            Text("Conta conectada",color=Cream,fontSize=12.sp)
+            OutlinedTextField(value=title,onValueChange={title=it},label={Text("Nome da mesa")},singleLine=true,modifier=Modifier.fillMaxWidth())
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected=target==5,onClick={target=5},label={Text("5 pontos")})
+                FilterChip(selected=target==7,onClick={target=7},label={Text("7 pontos")})
+            }
+            Button(enabled=!busy,onClick={
+                launchTask("Criando mesa...") {
+                    val result=CachetaOnline.createRoom(session!!,title,target)
+                    val room=result.optJSONObject("room")
+                    roomId=room?.optString("room_id")?.takeIf{it.isNotBlank()}
+                    roomCode=room?.optString("room_code")?.takeIf{it.isNotBlank()}
+                    status=if(roomId!=null) "Mesa criada. Compartilhe o código." else "Resposta inválida ao criar mesa."
+                }
+            },modifier=Modifier.fillMaxWidth()) { Text("CRIAR MESA") }
+            OutlinedTextField(value=code,onValueChange={code=it.uppercase().take(6)},label={Text("Código da mesa")},singleLine=true,modifier=Modifier.fillMaxWidth())
+            OutlinedButton(enabled=!busy && code.length==6,onClick={
+                launchTask("Entrando na mesa...") {
+                    val result=CachetaOnline.joinRoom(session!!,code)
+                    roomId=result.optString("roomId").takeIf{it.isNotBlank()}
+                    status=if(roomId!=null) "Você entrou na mesa." else "Código não reconhecido."
+                }
+            },modifier=Modifier.fillMaxWidth()) { Text("ENTRAR COM CÓDIGO") }
+            TextButton(onClick={session=null;status="Sessão encerrada."}) { Text("SAIR DA CONTA",color=Cream) }
+        } else {
+            Text("MESA ONLINE",color=Gold,fontWeight=FontWeight.Bold)
+            roomCode?.let { Text("CÓDIGO: "+it,color=Cream,fontSize=24.sp,fontWeight=FontWeight.Black) }
+            Button(enabled=!busy,onClick={
+                launchTask("Marcando como pronto...") {
+                    CachetaOnline.setReady(session!!,roomId!!,true); status="Você está pronto. Aguarde os demais."
+                }
+            },modifier=Modifier.fillMaxWidth()) { Text("ESTOU PRONTO") }
+            OutlinedButton(enabled=!busy,onClick={
+                launchTask("Iniciando partida...") {
+                    CachetaOnline.startGame(session!!,roomId!!); status="Partida iniciada. Atualize o estado."
+                }
+            },modifier=Modifier.fillMaxWidth()) { Text("INICIAR PARTIDA (DONO)") }
+            OutlinedButton(enabled=!busy,onClick={
+                launchTask("Atualizando mesa...") {
+                    val response=CachetaOnline.myState(session!!,roomId!!)
+                    onlineState=response.optJSONObject("state")
+                    status=if(onlineState!=null) "Estado atualizado." else "Ainda não há partida iniciada."
+                }
+            },modifier=Modifier.fillMaxWidth()) { Text("ATUALIZAR PARTIDA") }
+            onlineState?.let { state ->
+                val hand=state.optJSONArray("myHand")
+                val discard=state.optJSONArray("discard")
+                Text("Sua mão: "+(hand?.length() ?: 0)+" cartas • Monte: "+(state.optJSONArray("stock")?.length() ?: 0),color=Cream,fontSize=12.sp)
+                val top=discard?.optJSONObject((discard.length()-1).coerceAtLeast(0))
+                Text("Descarte: "+(top?.let{onlineCardLabel(it)} ?: "vazio"),color=Gold)
+                val mustDiscard=state.optBoolean("mustDiscard",false)
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Button(enabled=!busy && !mustDiscard,onClick={
+                        launchTask("Comprando do monte...") {
+                            CachetaOnline.gameAction(session!!,roomId!!,"draw_stock")
+                            onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
+                            status="Carta comprada."
+                        }
+                    }) { Text("COMPRAR MONTE") }
+                    OutlinedButton(enabled=!busy && !mustDiscard && discard!=null && discard.length()>0,onClick={
+                        launchTask("Comprando descarte...") {
+                            CachetaOnline.gameAction(session!!,roomId!!,"draw_discard")
+                            onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
+                            status="Descarte comprado."
+                        }
+                    }) { Text("PEGAR DESCARTE") }
+                }
+                if (hand!=null && mustDiscard) {
+                    Text("Toque na carta que deseja descartar:",color=Gold,fontSize=12.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        for(i in 0 until hand.length()) {
+                            val card=hand.optJSONObject(i) ?: continue
+                            OutlinedButton(enabled=!busy,onClick={
+                                launchTask("Descartando carta...") {
+                                    CachetaOnline.gameAction(session!!,roomId!!,"discard",card.optInt("id",-1))
+                                    onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
+                                    status="Descarte realizado."
+                                }
+                            }) { Text(onlineCardLabel(card)) }
+                        }
+                    }
+                }
+            }
+            TextButton(onClick={roomId=null;roomCode=null;onlineState=null;status="Você saiu da mesa."}) { Text("VOLTAR",color=Cream) }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (status.isNotBlank()) Text(status,color=Cream,fontSize=12.sp)
+    }
+}
+
+private fun onlineCardLabel(card: org.json.JSONObject): String {
+    if (card.optBoolean("joker")) return "CORINGA"
+    val ranks=listOf("","A","2","3","4","5","6","7","8","9","10","J","Q","K")
+    val suits=listOf("","♠","♥","♦","♣")
+    return (ranks.getOrNull(card.optInt("rank")) ?: "?") + (suits.getOrNull(card.optInt("suit")) ?: "")
 }
 
 @Composable
