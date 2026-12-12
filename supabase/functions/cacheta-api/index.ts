@@ -25,6 +25,20 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return reply({ room: data?.[0] ?? null });
     }
+    if (action === "list_rooms") {
+      const { data: rooms, error } = await admin.from("rooms")
+        .select("id,code,title,status,target_points,created_at")
+        .eq("status", "waiting").order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      const ids = (rooms ?? []).map((room) => room.id);
+      const { data: players, error: playersError } = ids.length
+        ? await admin.from("room_players").select("room_id").in("room_id", ids)
+        : { data: [], error: null };
+      if (playersError) throw playersError;
+      const counts = new Map<string, number>();
+      for (const player of players ?? []) counts.set(player.room_id, (counts.get(player.room_id) ?? 0) + 1);
+      return reply({ rooms: (rooms ?? []).map((room) => ({ ...room, playerCount: counts.get(room.id) ?? 0 })) });
+    }
     if (action === "join_room") {
       const { data, error } = await userClient.rpc("join_cacheta_room", { p_code: String(body.code ?? "").toUpperCase() });
       if (error) throw error;
