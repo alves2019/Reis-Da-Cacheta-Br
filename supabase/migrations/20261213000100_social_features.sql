@@ -110,6 +110,22 @@ drop trigger if exists player_profiles_touch_updated_at on public.player_profile
 create trigger player_profiles_touch_updated_at before update on public.player_profiles
 for each row execute function public.touch_player_profile();
 
+-- Security-definer membership check avoids recursive RLS policies.
+create or replace function public.is_club_member(p_club_id uuid, p_user_id uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public
+as $ select exists (select 1 from public.club_members where club_id = p_club_id and user_id = p_user_id); $;
+
+create or replace function public.add_club_owner_membership()
+returns trigger language plpgsql security definer set search_path = public
+as $ begin
+  insert into public.club_members(club_id, user_id, role) values (new.id, new.owner_id, 'owner')
+  on conflict (club_id, user_id) do nothing;
+  return new;
+end; $;
+drop trigger if exists clubs_add_owner_membership on public.clubs;
+create trigger clubs_add_owner_membership after insert on public.clubs
+for each row execute function public.add_club_owner_membership();
+
 -- Public discovery data; private membership and message data stay protected.
 alter table public.player_profiles enable row level security;
 alter table public.clubs enable row level security;
@@ -127,12 +143,12 @@ drop policy if exists "Users manage own profile" on public.player_profiles;
 create policy "Users manage own profile" on public.player_profiles for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 drop policy if exists "Public clubs visible to all signed-in users" on public.clubs;
-create policy "Public clubs visible to all signed-in users" on public.clubs for select to authenticated using (is_public or owner_id = auth.uid() or exists (select 1 from public.club_members m where m.club_id = id and m.user_id = auth.uid()));
+create policy "Public clubs visible to all signed-in users" on public.clubs for select to authenticated using (is_public or owner_id = auth.uid() or public.is_club_member(id));
 drop policy if exists "Club owner manages club" on public.clubs;
 create policy "Club owner manages club" on public.clubs for all to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid());
 
 drop policy if exists "Members see club roster" on public.club_members;
-create policy "Members see club roster" on public.club_members for select to authenticated using (exists (select 1 from public.club_members mine where mine.club_id = club_id and mine.user_id = auth.uid()));
+create policy "Members see club roster" on public.club_members for select to authenticated using (public.is_club_member(club_id));
 drop policy if exists "Users can leave clubs" on public.club_members;
 create policy "Users can leave clubs" on public.club_members for delete to authenticated using (user_id = auth.uid());
 
@@ -140,7 +156,7 @@ drop policy if exists "Invite creators manage invites" on public.club_invites;
 create policy "Invite creators manage invites" on public.club_invites for all to authenticated using (invited_by = auth.uid()) with check (invited_by = auth.uid());
 
 drop policy if exists "Tournaments visible to signed-in users" on public.tournaments;
-create policy "Tournaments visible to signed-in users" on public.tournaments for select to authenticated using (club_id is null or exists (select 1 from public.club_members m where m.club_id = club_id and m.user_id = auth.uid()) or exists (select 1 from public.clubs c where c.id = club_id and c.is_public));
+create policy "Tournaments visible to signed-in users" on public.tournaments for select to authenticated using (club_id is null or public.is_club_member(club_id) or exists (select 1 from public.clubs c where c.id = club_id and c.is_public));
 drop policy if exists "Creators manage tournaments" on public.tournaments;
 create policy "Creators manage tournaments" on public.tournaments for all to authenticated using (created_by = auth.uid()) with check (created_by = auth.uid());
 
