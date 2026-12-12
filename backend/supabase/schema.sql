@@ -164,10 +164,14 @@ begin
     select jsonb_build_object('id',(copy_no-1)*54+52+joker_no,'rank',0,'suit',0,'joker',true)
     from generate_series(1,2) copy_no cross join generate_series(0,1) joker_no
   ) deck_cards;
-  for v_player in select user_id,seat from public.room_players where room_id=p_room_id order by seat loop
+  -- Deal by occupied-player order, not seat number: seats may contain gaps.
+  for v_player in
+    select user_id,seat,row_number() over(order by seat) as deal_no
+    from public.room_players where room_id=p_room_id order by seat
+  loop
     select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_hand
       from jsonb_array_elements(v_deck) with ordinality x(value,ord)
-      where ord > v_player.seat*9 and ord <= (v_player.seat+1)*9;
+      where ord > (v_player.deal_no-1)*9 and ord <= v_player.deal_no*9;
     v_hands := jsonb_set(v_hands,array[v_player.user_id::text],v_hand,true);
   end loop;
   update public.game_sessions set state=jsonb_build_object(
