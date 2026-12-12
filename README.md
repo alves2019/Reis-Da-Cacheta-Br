@@ -2,8 +2,12 @@
 
 Projeto Android de jogo de cartas Cacheta, com identidade visual própria e foco em partidas multiplayer online.
 
-## Estado atual
-Estrutura inicial do projeto. O aplicativo ainda não está pronto para publicação: autenticação, servidor de partidas, persistência, testes em dispositivos e assinatura de release precisam ser implementados e validados.
+## Recursos em desenvolvimento
+- Lobby de mesas públicas, criação e entrada por código.
+- Autenticação Supabase e estado de partida online.
+- Base de dados para perfis, clubes, convites, torneios, ranking, chat e notificações.
+
+O aplicativo ainda não está pronto para publicação. A migração social precisa ser aplicada ao projeto Supabase; as telas e operações de cada recurso ainda serão conectadas e testadas. O backend de partidas também precisa estar implantado no projeto ativo.
 
 ## Tecnologias planejadas
 - Android nativo com Kotlin e Jetpack Compose
