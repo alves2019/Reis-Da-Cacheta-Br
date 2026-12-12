@@ -209,6 +209,22 @@ private fun OnlinePanel() {
                 val hand=state.optJSONArray("myHand")
                 val discard=state.optJSONArray("discard")
                 Text("Sua mão: "+(hand?.length() ?: 0)+" cartas • Monte: "+(state.optJSONArray("stock")?.length() ?: 0),color=Cream,fontSize=12.sp)
+                val scores = state.optJSONObject("scores")
+                if (lobbyPlayers != null && scores != null) {
+                    Text("PLACAR DA MESA",color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                    for (index in 0 until lobbyPlayers.length()) {
+                        val player = lobbyPlayers.optJSONObject(index) ?: continue
+                        val playerId = player.optString("userId")
+                        Text("Lugar ${player.optInt("seat")+1}: ${playerId.take(8)} • ${scores.optInt(playerId)} ponto(s)",color=Cream,fontSize=11.sp)
+                    }
+                }
+                val phaseLabel = when(state.optString("phase")) {
+                    "round_finished" -> "RODADA ENCERRADA • AGUARDANDO PRÓXIMA"
+                    "finished" -> "PARTIDA ENCERRADA"
+                    "playing" -> "PARTIDA EM ANDAMENTO"
+                    else -> state.optString("phase").uppercase()
+                }
+                Text(phaseLabel,color=Gold,fontWeight=FontWeight.Bold,fontSize=12.sp)
                 val top=discard?.optJSONObject((discard.length()-1).coerceAtLeast(0))
                 Text("Descarte: "+(top?.let{onlineCardLabel(it)} ?: "vazio"),color=Gold)
                 val mustDiscard=state.optBoolean("mustDiscard",false)
