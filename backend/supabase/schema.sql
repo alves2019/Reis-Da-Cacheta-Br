@@ -500,15 +500,6 @@ begin
   ) deck_cards;
   select count(*) into v_player_count from public.room_players rp
     where rp.room_id=p_room_id and coalesce((v_scores->>rp.user_id::text)::integer,0)>0;
-  for v_player in
-    select user_id,seat from public.room_players rp
-    where rp.room_id=p_room_id and coalesce((v_scores->>rp.user_id::text)::integer,0)>0
-    order by seat
-  loop
-    select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into v_hand
-      from jsonb_array_elements(v_deck) with ordinality x(value,ord)
-      where ord > (row_number() over ()) * 9;
-  end loop;
   -- Deal in seat order; eliminated seats receive no cards.
   v_hands:='{}'::jsonb;
   for v_player in
