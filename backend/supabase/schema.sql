@@ -473,12 +473,16 @@ declare
 begin
   select * into v_room from public.rooms where id=p_room_id for update;
   if not found then raise exception 'room_not_found'; end if;
-  if v_room.owner_id<>p_actor then raise exception 'only_owner_can_start_next_round'; end if;
   select * into v_session from public.game_sessions where room_id=p_room_id for update;
   if not found or v_session.state->>'phase'<>'round_finished' then
     raise exception 'round_not_ready';
   end if;
   v_scores:=coalesce(v_session.state->'scores','{}'::jsonb);
+  if not exists(select 1 from public.room_players rp
+    where rp.room_id=p_room_id and rp.user_id=p_actor
+      and coalesce((v_scores->>p_actor::text)::integer,0)>0) then
+    raise exception 'active_player_required';
+  end if;
   select count(*) into v_active_count from public.room_players rp
     where rp.room_id=p_room_id and coalesce((v_scores->>rp.user_id::text)::integer,0)>0;
   if v_active_count<=1 then
