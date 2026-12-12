@@ -64,6 +64,11 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return reply({ result: data });
     }
+    if (action === "next_round") {
+      const { data, error } = await admin.rpc("cacheta_next_round", { p_room_id: body.roomId, p_actor: user.id });
+      if (error) throw error;
+      return reply({ result: data });
+    }
     if (action === "game_action") {
       const { data, error } = await admin.rpc("cacheta_apply_action", {
         p_room_id: body.roomId, p_actor: user.id,
