@@ -188,7 +188,7 @@ private fun OnlinePanel() {
             val canStartGame = lobbyState?.optJSONArray("players")?.let { players ->
                 (0 until players.length()).any { index ->
                     val player = players.optJSONObject(index)
-                    player?.optString("userId") == session?.userId && player.optBoolean("isOwner")
+                    player?.optString("userId") == session?.userId && player?.optBoolean("isOwner") == true
                 }
             } == true
             OutlinedButton(enabled=!busy && canStartGame,onClick={
