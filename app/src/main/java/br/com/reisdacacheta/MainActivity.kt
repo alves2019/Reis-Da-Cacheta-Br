@@ -198,6 +198,14 @@ private fun OnlinePanel() {
                 }
             },modifier=Modifier.fillMaxWidth()) { Text("ATUALIZAR PARTIDA") }
             onlineState?.let { state ->
+                val lobbyPlayers = lobbyState?.optJSONArray("players")
+                var mySeat = -1
+                if (lobbyPlayers != null) for (index in 0 until lobbyPlayers.length()) {
+                    val player = lobbyPlayers.optJSONObject(index) ?: continue
+                    if (player.optString("userId") == session?.userId) mySeat = player.optInt("seat", -1)
+                }
+                val myTurn = state.optInt("turnSeat", -1) == mySeat
+                Text(if (myTurn) "É SUA VEZ" else "AGUARDANDO SUA VEZ", color=if (myTurn) Gold else Cream, fontWeight=FontWeight.Bold)
                 val hand=state.optJSONArray("myHand")
                 val discard=state.optJSONArray("discard")
                 Text("Sua mão: "+(hand?.length() ?: 0)+" cartas • Monte: "+(state.optJSONArray("stock")?.length() ?: 0),color=Cream,fontSize=12.sp)
@@ -205,14 +213,14 @@ private fun OnlinePanel() {
                 Text("Descarte: "+(top?.let{onlineCardLabel(it)} ?: "vazio"),color=Gold)
                 val mustDiscard=state.optBoolean("mustDiscard",false)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Button(enabled=!busy && !mustDiscard,onClick={
+                    Button(enabled=!busy && myTurn && !mustDiscard,onClick={
                         launchTask("Comprando do monte...") {
                             CachetaOnline.gameAction(session!!,roomId!!,"draw_stock")
                             onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
                             status="Carta comprada."
                         }
                     }) { Text("COMPRAR MONTE") }
-                    OutlinedButton(enabled=!busy && !mustDiscard && discard!=null && discard.length()>0,onClick={
+                    OutlinedButton(enabled=!busy && myTurn && !mustDiscard && discard!=null && discard.length()>0,onClick={
                         launchTask("Comprando descarte...") {
                             CachetaOnline.gameAction(session!!,roomId!!,"draw_discard")
                             onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
@@ -225,7 +233,7 @@ private fun OnlinePanel() {
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         for(i in 0 until hand.length()) {
                             val card=hand.optJSONObject(i) ?: continue
-                            OutlinedButton(enabled=!busy,onClick={
+                            OutlinedButton(enabled=!busy && myTurn,onClick={
                                 launchTask("Descartando carta...") {
                                     CachetaOnline.gameAction(session!!,roomId!!,"discard",card.optInt("id",-1))
                                     onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
