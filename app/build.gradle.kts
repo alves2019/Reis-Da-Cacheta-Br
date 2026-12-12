@@ -14,18 +14,14 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "SUPABASE_URL", "\"\${project.findProperty("SUPABASE_URL") ?: ""}\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"\${project.findProperty("SUPABASE_ANON_KEY") ?: ""}\"")
     }
 
+    // The anon key is public. Never put the service_role key in the Android application.
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-
-    // Set with -PSUPABASE_URL=https://project.supabase.co -PSUPABASE_ANON_KEY=...
-    // Never place the service_role key in the Android application.
-    defaultConfig {
-        buildConfigField("String", "SUPABASE_URL", ${JSON.stringify('"${project.findProperty("SUPABASE_URL") ?: ""}"')})
-        buildConfigField("String", "SUPABASE_ANON_KEY", ${JSON.stringify('"${project.findProperty("SUPABASE_ANON_KEY") ?: ""}"')})
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
