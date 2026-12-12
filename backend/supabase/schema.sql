@@ -353,7 +353,8 @@ declare
   v_group jsonb;
   v_rest jsonb;
 begin
-  if v_n not in (9,10) then return false; end if;
+  if v_n=0 then return true; end if;
+  if v_n<3 then return false; end if;
   if (select count(distinct (c->>'id')::integer) from jsonb_array_elements(p_hand) c)<>v_n then return false; end if;
   -- Every partition must use the first remaining card, avoiding duplicate search paths.
   for v_mask in 1..((1 << v_n)-1) loop
