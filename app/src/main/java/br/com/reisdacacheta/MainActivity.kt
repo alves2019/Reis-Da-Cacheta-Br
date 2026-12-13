@@ -106,6 +106,7 @@ private fun OnlinePanel() {
     var code by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("Mesa dos Reis") }
     var target by remember { mutableStateOf(5) }
+    var roomFilter by remember { mutableIntStateOf(0) }
     var session by remember {
         mutableStateOf(CachetaSessionStore.load(context)?.also { restored ->
             restored.onTokensRefreshed = { updated -> CachetaSessionStore.save(context, updated) }
@@ -219,11 +220,17 @@ private fun OnlinePanel() {
                 Text("MESAS DISPONÍVEIS",color=Color.White,fontWeight=FontWeight.Black,fontSize=14.sp)
                 TextButton(enabled=!busy,onClick={ launchTask("Buscando mesas...") { roomsList=CachetaOnline.listRooms(session!!).optJSONArray("rooms") ?: org.json.JSONArray() } }) { Text("ATUALIZAR",color=Color(0xFFFFDDE1)) }
             }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected=roomFilter==0,onClick={roomFilter=0},label={Text("TODAS")})
+                FilterChip(selected=roomFilter==5,onClick={roomFilter=5},label={Text("5 PONTOS")})
+                FilterChip(selected=roomFilter==7,onClick={roomFilter=7},label={Text("7 PONTOS")})
+            }
             if (roomsList.length()==0) {
                 Text("Nenhuma mesa pública aguardando jogadores. Crie uma mesa ou atualize a lista.",color=Cream,fontSize=11.sp)
             } else {
                 for (i in 0 until roomsList.length()) {
                     val room=roomsList.optJSONObject(i) ?: continue
+                    if (roomFilter==0 || room.optInt("target_points")==roomFilter) {
                     Row(Modifier.fillMaxWidth().background(Color(0xFF242424),RoundedCornerShape(12.dp)).border(1.dp,Color(0xFFB51224),RoundedCornerShape(12.dp)).padding(10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(room.optString("title","Mesa dos Reis"),color=Color.White,fontWeight=FontWeight.Bold,fontSize=12.sp)
@@ -232,6 +239,7 @@ private fun OnlinePanel() {
                         Button(enabled=!busy && room.optInt("playerCount")<room.optInt("max_players",10),onClick={ launchTask("Entrando na mesa...") { val result=CachetaOnline.joinRoom(session!!,room.optString("code")); roomId=result.optString("roomId").takeIf{it.isNotBlank()}; if(roomId!=null) { lobbyState=CachetaOnline.roomState(session!!,roomId!!); status="Você entrou na mesa." } } },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFB51224),contentColor=Color.White)) { Text("ENTRAR",fontSize=10.sp) }
                     }
                     Spacer(Modifier.height(6.dp))
+                    }
                 }
             }
             Divider(color=Color(0xFFB51224), thickness=1.dp)
