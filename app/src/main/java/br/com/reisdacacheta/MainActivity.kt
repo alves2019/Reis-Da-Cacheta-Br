@@ -492,6 +492,11 @@ private fun OnlinePanel() {
                 val top=discard?.optJSONObject((discard.length()-1).coerceAtLeast(0))
                 Text("Descarte: "+(top?.let{onlineCardLabel(it)} ?: "vazio"),color=Gold)
                 val mustDiscard=state.optBoolean("mustDiscard",false)
+                val burnedRounds=state.optJSONObject("burnedRounds")?.optInt(session?.userId ?: "",0) ?: 0
+                if (burnedRounds > 0) {
+                    Text("QUEIMADO: $burnedRounds RODADA(S) RESTANTE(S) • COMPRE SOMENTE DO MONTE",
+                        color=Color(0xFFFF8A80),fontSize=11.sp,fontWeight=FontWeight.Black)
+                }
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     Button(enabled=!busy && myTurn && !mustDiscard,onClick={
                         launchTask("Comprando do monte...") {
@@ -500,7 +505,7 @@ private fun OnlinePanel() {
                             status="Carta comprada."
                         }
                     }) { Text("COMPRAR MONTE") }
-                    OutlinedButton(enabled=!busy && myTurn && !mustDiscard && discard!=null && discard.length()>0,onClick={
+                    OutlinedButton(enabled=!busy && myTurn && !mustDiscard && burnedRounds==0 && discard!=null && discard.length()>0,onClick={
                         launchTask("Comprando descarte...") {
                             CachetaOnline.gameAction(session!!,roomId!!,"draw_discard")
                             onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
@@ -541,6 +546,15 @@ private fun OnlinePanel() {
                             status="Batida registrada."
                         }
                     },modifier=Modifier.fillMaxWidth()) { Text("BATER COM 10 CARTAS") }
+                    OutlinedButton(enabled=!busy && myTurn && burnedRounds==0,onClick={
+                        launchTask("Validando batida atravessada...") {
+                            val result=CachetaOnline.batAcross(session!!,roomId!!)
+                            onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
+                            status=if(result.optJSONObject("result")?.optBoolean("valid")==true)
+                                "Batida atravessada válida! Rodada encerrada."
+                            else "Batida errada. Você ficou queimado por 3 rodadas."
+                        }
+                    },modifier=Modifier.fillMaxWidth()) { Text("BATER ATRAVESSADO") }
                 }
             }
             TextButton(onClick={roomId=null;roomCode=null;onlineState=null;status="Você saiu da mesa."}) { Text("VOLTAR",color=Cream) }
