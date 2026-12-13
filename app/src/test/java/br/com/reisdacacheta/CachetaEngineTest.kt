@@ -167,4 +167,46 @@ class CachetaEngineTest {
         assertFalse(CachetaEngine.isCacheta(impossibleHand))
     }
 
+
+    @Test
+    fun wrongAcrossBatBurnsPlayerForThreeRounds() {
+        val hand = listOf(
+            card(101, 2, Suit.OUROS), card(102, 5, Suit.COPAS), card(103, 8, Suit.ESPADAS),
+            card(104, 3, Suit.PAUS), card(105, 7, Suit.OUROS), card(106, 10, Suit.COPAS),
+            card(107, 4, Suit.ESPADAS), card(108, 9, Suit.PAUS), card(109, 6, Suit.OUROS)
+        )
+        val state = GameState(
+            players = listOf(Player("Você", hand), Player("Computador", emptyList(), bot = true)),
+            stock = listOf(card(120, 1, Suit.OUROS)),
+            discard = listOf(card(121, 13, Suit.ESPADAS)),
+            mustDiscard = true
+        )
+
+        val result = CachetaEngine.tryBatAcross(state)
+
+        assertEquals(3, result.players[0].burnedRounds)
+        assertFalse(result.finished)
+        assertTrue(result.message.contains("3 rodadas"))
+    }
+
+    @Test
+    fun burnedPlayerCannotTakeDiscardButCanDrawStock() {
+        val hand = listOf(card(201, 2, Suit.OUROS))
+        val discard = card(202, 7, Suit.COPAS)
+        val stock = card(203, 9, Suit.ESPADAS)
+        val state = GameState(
+            players = listOf(Player("Você", hand, burnedRounds = 2), Player("Computador", emptyList(), bot = true)),
+            stock = listOf(stock),
+            discard = listOf(discard)
+        )
+
+        val fromDiscard = CachetaEngine.drawDiscard(state)
+        assertEquals(hand, fromDiscard.players[0].hand)
+        assertEquals(listOf(discard), fromDiscard.discard)
+
+        val fromStock = CachetaEngine.drawStock(state)
+        assertEquals(hand + stock, fromStock.players[0].hand)
+        assertTrue(fromStock.mustDiscard)
+    }
+
 }
