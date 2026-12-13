@@ -8,6 +8,8 @@
 - Início de partida no servidor: gera e embaralha 108 cartas, distribui 9 por participante, define vira, monte e placar inicial.
 - Consulta privada de estado: cada usuário recebe apenas a própria mão.
 - Ações transacionais de turno: comprar do monte, comprar do descarte e descartar; valida jogador da vez e carta pertencente à mão.
+- Batida atravessada validada no servidor; tentativa incorreta registra três rodadas de penalidade sem impedir o jogador de continuar na partida.
+- Bloqueio transacional de compra do descarte durante a penalidade e decremento do contador ao iniciar cada rodada seguinte.
 - Ao esvaziar o monte, o servidor embaralha novamente o descarte, mantendo a carta do topo na mesa.
 - A passagem de turno procura o próximo assento efetivamente ocupado, sem pressupor assentos contíguos.
 - Camada Android `CachetaOnline`: cadastro/login Supabase Auth e chamadas autenticadas para criar/entrar em sala, marcar pronto, iniciar partida, consultar mão privada e executar ações.
