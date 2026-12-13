@@ -7,7 +7,7 @@ data class Card(val id: Int, val rank: Int, val suit: Suit?, val joker: Boolean 
     val label: String get() = if (joker) "COR" else (when(rank){1->"A";11->"J";12->"Q";13->"K";else->rank.toString()}) + (suit?.symbol ?: "")
     val red: Boolean get() = suit == Suit.OUROS || suit == Suit.COPAS
 }
-data class Player(val name: String, val hand: List<Card>, val points: Int = 0, val bot: Boolean = false)
+data class Player(val name: String, val hand: List<Card>, val points: Int = 0, val bot: Boolean = false, val burnedRounds: Int = 0)
 data class GameState(
     val players: List<Player>, val stock: List<Card>, val discard: List<Card>,
     val turn: Int = 0, val selected: Int? = null, val mustDiscard: Boolean = false,
@@ -64,7 +64,7 @@ object CachetaEngine {
             stock = s.stock.dropLast(1), mustDiscard = true, message = "Escolha uma carta para descartar.")
     }
     fun drawDiscard(s: GameState): GameState {
-        if (s.finished || s.mustDiscard || s.discard.isEmpty()) return s
+        if (s.finished || s.mustDiscard || s.discard.isEmpty() || s.players[0].burnedRounds > 0) return s.copy(message = if (s.players[0].burnedRounds > 0) "Você está queimado: compre do monte." else s.message)
         val c = s.discard.last()
         return s.copy(players = s.players.toMutableList().also { it[0] = it[0].copy(hand = it[0].hand + c) },
             discard = s.discard.dropLast(1), mustDiscard = true, message = "Você pegou o descarte. Descarte uma carta.")
@@ -72,6 +72,14 @@ object CachetaEngine {
     fun batWithTen(s: GameState): GameState {
         if (s.finished || !s.mustDiscard || s.players[0].hand.size != 10 || !isCacheta(s.players[0].hand)) return s
         return finishRound(s, winnerIndex = 0, winningCards = 10)
+    }
+
+    fun tryBatAcross(s: GameState): GameState {
+        if (s.finished || !s.mustDiscard || s.players[0].burnedRounds > 0) return s
+        if (isCacheta(s.players[0].hand)) return finishRound(s, winnerIndex = 0, winningCards = s.players[0].hand.size)
+        val updated = s.players.toMutableList()
+        updated[0] = updated[0].copy(burnedRounds = 3)
+        return s.copy(players = updated, message = "Batida atravessada errada! Você ficará queimado por 3 rodadas.")
     }
 
     fun discard(s: GameState, cardId: Int): GameState {
@@ -97,8 +105,10 @@ object CachetaEngine {
         val chosen = chooseDiscard(hand)
         val finalHand = hand.filterNot { it.id == chosen.id }
         return if (isCacheta(finalHand)) finishRound(s.copy(players = s.players.toMutableList().also { it[1] = bot.copy(hand = finalHand) }, stock = newStock, discard = newDiscard + chosen), winnerIndex = 1, winningCards = 9)
-        else s.copy(players = s.players.toMutableList().also { it[1] = bot.copy(hand = finalHand) },
-            stock = newStock, discard = newDiscard + chosen, turn = 0)
+        else s.copy(players = s.players.toMutableList().also { players ->
+            players[1] = bot.copy(hand = finalHand)
+            players[0] = players[0].copy(burnedRounds = (players[0].burnedRounds - 1).coerceAtLeast(0))
+        }, stock = newStock, discard = newDiscard + chosen, turn = 0)
     }
     private fun chooseDiscard(hand: List<Card>): Card {
         return hand.filterNot { c -> hand.count { it.rank == c.rank && !it.joker } >= 2 ||
