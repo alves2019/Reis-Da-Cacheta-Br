@@ -492,7 +492,7 @@ private fun OnlinePanel() {
                 val top=discard?.optJSONObject((discard.length()-1).coerceAtLeast(0))
                 Text("Descarte: "+(top?.let{onlineCardLabel(it)} ?: "vazio"),color=Gold)
                 val mustDiscard=state.optBoolean("mustDiscard",false)
-                val burnedRounds=state.optJSONObject("burnedRounds")?.optInt(session?.userId ?: "",0) ?: 0
+                val burnedRounds=(state.optJSONObject("burnedRounds")?.optInt(session?.userId ?: "",0) ?: 0).coerceAtMost(3)
                 if (burnedRounds > 0) {
                     Text("QUEIMADO: $burnedRounds RODADA(S) RESTANTE(S) • COMPRE SOMENTE DO MONTE",
                         color=Color(0xFFFF8A80),fontSize=11.sp,fontWeight=FontWeight.Black)
