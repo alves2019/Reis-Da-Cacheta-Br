@@ -23,6 +23,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.consume
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -475,8 +483,10 @@ private fun onlineCardLabel(card: org.json.JSONObject): String {
 private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Unit) {
     val me=state.players[0]
     val opponent=state.players[1]
-    var activeSpace by remember { mutableIntStateOf(0) }
-    var spaces by remember { mutableStateOf(List(3) { emptyList<Card>() }) }
+    val spaces = remember(me.hand) { CachetaEngine.organizeHand(me.hand) }
+    var discardBounds by remember { mutableStateOf<Rect?>(null) }
+    var draggingCardId by remember { mutableIntStateOf(-1) }
+    var dragPosition by remember { mutableStateOf(Offset.Zero) }
     Box(Modifier.fillMaxSize().background(Color(0xFF080808)).padding(horizontal=6.dp,vertical=4.dp)) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
@@ -505,7 +515,7 @@ private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Uni
                                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
                                     Text("DESCARTE",color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Black)
                                     val top=state.discard.lastOrNull()
-                                    Box(Modifier.size(width=60.dp,height=86.dp).background(Color.White,RoundedCornerShape(8.dp)).border(2.dp,Color(0xFFE3263D),RoundedCornerShape(8.dp)).clickable { onGame(CachetaEngine.drawDiscard(state)) },contentAlignment=Alignment.Center) { Text(top?.label ?: "—",color=if(top?.red==true) Color(0xFFC62845) else Color(0xFF171717),fontSize=22.sp,fontWeight=FontWeight.Black) }
+                                    Box(Modifier.size(width=60.dp,height=86.dp).onGloballyPositioned { discardBounds = it.boundsInRoot() }.background(Color.White,RoundedCornerShape(8.dp)).border(2.dp,Color(0xFFE3263D),RoundedCornerShape(8.dp)).clickable { if (me.burnedRounds <= 0) onGame(CachetaEngine.drawDiscard(state)) },contentAlignment=Alignment.Center) { Text(top?.label ?: "—",color=if(top?.red==true) Color(0xFFC62845) else Color(0xFF171717),fontSize=22.sp,fontWeight=FontWeight.Black) }
                                     Text(state.discard.size.toString(),color=Color.White,fontSize=9.sp)
                                 }
                             }
@@ -522,28 +532,37 @@ private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Uni
             Text("ORGANIZE SUAS CARTAS • 3 ESPAÇOS",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Black)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                 spaces.forEachIndexed { index, group ->
-                    Column(Modifier.weight(1f).height(66.dp).background(if(activeSpace==index) Color(0xFF54101A) else Color(0xFF202020),RoundedCornerShape(8.dp)).border(1.dp,if(activeSpace==index) Color(0xFFE3263D) else Color.DarkGray,RoundedCornerShape(8.dp)).clickable { activeSpace=index }.padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                    Column(Modifier.weight(1f).height(66.dp).background(Color(0xFF202020),RoundedCornerShape(8.dp)).border(1.dp,Color(0xFFE3263D),RoundedCornerShape(8.dp)).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                         Text("ESPAÇO ${index+1}",color=Color(0xFFFFDDE1),fontSize=9.sp,fontWeight=FontWeight.Black)
-                        Text(if(group.isEmpty()) "Toque para usar" else group.joinToString("  ") { it.label },color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=2)
+                        Text(if(group.isEmpty()) "Aguardando cartas" else group.joinToString("  ") { it.label },color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=2)
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
-                TextButton(onClick={ spaces=List(3){emptyList<Card>()} }) { Text("LIMPAR ESPAÇOS",color=Color(0xFFFFDDE1),fontSize=10.sp) }
-            }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                Text(if(state.mustDiscard) "TOQUE NA CARTA PARA DESCARTAR" else "TOQUE PARA SEPARAR AS COMBINAÇÕES",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Black)
+                Text(if(state.mustDiscard) "ARRASTE A CARTA ATÉ O DESCARTE" else "CARTAS ORGANIZADAS AUTOMATICAMENTE",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Black)
                 Text(me.hand.size.toString()+" CARTAS",color=Color(0xFFFFDDE1),fontSize=10.sp,fontWeight=FontWeight.Bold)
             }
             FlowRow(Modifier.fillMaxWidth().padding(top=3.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp),maxItemsInEachRow=6) {
                 me.hand.sortedWith(compareBy<Card>({it.suit?.ordinal ?: 4},{it.rank})).forEach { card ->
                     val enabled=state.mustDiscard && !state.finished
-                    Box(Modifier.width(54.dp).height(70.dp).background(Color.White,RoundedCornerShape(7.dp)).border(1.dp,if(spaces.any { group -> group.any { it.id==card.id } }) Color(0xFFE3263D) else Color.LightGray,RoundedCornerShape(7.dp)).clickable {
-                        if(enabled) onGame(CachetaEngine.discard(state,card.id))
-                        else spaces=spaces.mapIndexed { index, group ->
-                            if(index!=activeSpace) group else if(group.any { it.id==card.id }) group.filterNot { it.id==card.id } else group+card
+                    var cardOrigin by remember(card.id) { mutableStateOf(Offset.Zero) }
+                    Box(Modifier.width(54.dp).height(70.dp)
+                        .onGloballyPositioned { cardOrigin = it.positionInRoot() }
+                        .pointerInput(card.id, enabled) {
+                            detectDragGestures(
+                                onDragStart = { dragPosition = cardOrigin + it; draggingCardId = card.id },
+                                onDrag = { change, amount -> change.consume(); dragPosition += amount },
+                                onDragEnd = {
+                                    if (enabled && draggingCardId == card.id && discardBounds?.contains(dragPosition) == true)
+                                        onGame(CachetaEngine.discard(state, card.id))
+                                    draggingCardId = -1
+                                },
+                                onDragCancel = { draggingCardId = -1 }
+                            )
                         }
-                    }.padding(3.dp),contentAlignment=Alignment.Center) {
+                        .background(Color.White,RoundedCornerShape(7.dp))
+                        .border(1.dp,if(draggingCardId==card.id) Color(0xFFE3263D) else Color.LightGray,RoundedCornerShape(7.dp))
+                        .padding(3.dp),contentAlignment=Alignment.Center) {
                         Text(card.label,color=if(card.red) Color(0xFFC62845) else Color(0xFF171717),fontSize=17.sp,fontWeight=FontWeight.Black)
                     }
                 }
