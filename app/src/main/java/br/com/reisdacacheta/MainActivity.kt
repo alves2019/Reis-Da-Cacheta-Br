@@ -400,7 +400,7 @@ private fun OnlinePanel() {
                     discardLabel=discard?.optJSONObject((discard.length()-1).coerceAtLeast(0))?.let { onlineCardLabel(it) } ?: "—"
                 )
                 Text(if (!isPlaying) "PARTIDA PAUSADA OU ENCERRADA" else if (myTurn) "É SUA VEZ" else "AGUARDANDO SUA VEZ", color=if (myTurn) Gold else Cream, fontWeight=FontWeight.Bold)
-                val discard=state.optJSONArray("discard")
+
                 Text("Sua mão: "+(hand?.length() ?: 0)+" cartas • Monte: "+(state.optJSONArray("stock")?.length() ?: 0),color=Cream,fontSize=12.sp)
                 val scores = state.optJSONObject("scores")
                 if (lobbyPlayers != null && scores != null) {
