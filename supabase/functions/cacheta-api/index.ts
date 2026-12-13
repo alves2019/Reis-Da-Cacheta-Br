@@ -161,12 +161,17 @@ Deno.serve(async (req) => {
       return reply({ result: data });
     }
     if (action === "next_round") {
-      const { data, error } = await admin.rpc("cacheta_next_round", { p_room_id: body.roomId, p_actor: user.id });
+      const { data, error } = await admin.rpc("cacheta_next_round_guarded", { p_room_id: body.roomId, p_actor: user.id });
+      if (error) throw error;
+      return reply({ result: data });
+    }
+    if (action === "bat_across") {
+      const { data, error } = await admin.rpc("cacheta_bat_across", { p_room_id: body.roomId, p_actor: user.id });
       if (error) throw error;
       return reply({ result: data });
     }
     if (action === "game_action") {
-      const { data, error } = await admin.rpc("cacheta_apply_action", {
+      const { data, error } = await admin.rpc("cacheta_apply_action_guarded", {
         p_room_id: body.roomId, p_actor: user.id,
         p_action: String(body.gameAction ?? ""), p_card_id: Number(body.cardId ?? -1)
       });
