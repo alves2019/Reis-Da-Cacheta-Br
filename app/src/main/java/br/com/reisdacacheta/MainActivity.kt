@@ -379,6 +379,53 @@ private fun OnlinePanel() {
                     player?.optString("userId") == session?.userId && player?.optBoolean("isOwner") == true
                 }
             } == true
+            val waitingPlayers = lobbyState?.optJSONArray("players")
+            val waitingRoom = lobbyState?.optJSONObject("room")
+            val readyCount = waitingPlayers?.let { players ->
+                (0 until players.length()).count { index -> players.optJSONObject(index)?.optBoolean("ready") == true }
+            } ?: 0
+            val roomCapacity = waitingRoom?.optInt("max_players", 10) ?: 10
+            val minimumReady = (roomCapacity + 1) / 2
+            var startCountdown by remember(roomId) { mutableIntStateOf(0) }
+            LaunchedEffect(roomId, roomIsWaiting, canStartGame, readyCount, minimumReady) {
+                if (roomId != null && roomIsWaiting && canStartGame && readyCount >= minimumReady) {
+                    startCountdown = 10
+                    repeat(10) {
+                        delay(1000)
+                        startCountdown = 9 - it
+                    }
+                    val latest = CachetaOnline.roomState(session!!, roomId!!)
+                    val latestPlayers = latest.optJSONArray("players")
+                    val latestReady = latestPlayers?.let { players ->
+                        (0 until players.length()).count { index -> players.optJSONObject(index)?.optBoolean("ready") == true }
+                    } ?: 0
+                    val latestRoom = latest.optJSONObject("room")
+                    val stillWaiting = latestRoom?.optString("status") == "waiting"
+                    val latestCapacity = latestRoom?.optInt("max_players", 10) ?: 10
+                    if (stillWaiting && latestReady >= (latestCapacity + 1) / 2) {
+                        try {
+                            CachetaOnline.startGame(session!!, roomId!!)
+                            onlineState = CachetaOnline.myState(session!!, roomId!!).optJSONObject("state")
+                            status = "Contagem concluída. Partida iniciada!"
+                            lobbyState = CachetaOnline.roomState(session!!, roomId!!)
+                        } catch (error: Exception) {
+                            status = error.message ?: "Não foi possível iniciar a partida."
+                            lobbyState = CachetaOnline.roomState(session!!, roomId!!)
+                        }
+                    }
+                    startCountdown = 0
+                } else {
+                    startCountdown = 0
+                }
+            }
+            if (roomIsWaiting) {
+                Text("PRONTOS: $readyCount / $minimumReady necessários para iniciar", color=Gold, fontSize=12.sp, fontWeight=FontWeight.Bold)
+                if (startCountdown > 0) {
+                    Text("A PARTIDA COMEÇA EM $startCountdown", color=Color(0xFFFFD54F), fontSize=20.sp, fontWeight=FontWeight.Black)
+                } else if (readyCount < minimumReady) {
+                    Text("Aguardando metade dos lugares ficar pronta.", color=Cream, fontSize=11.sp)
+                }
+            }
             OutlinedButton(enabled=!busy && canStartGame && roomIsWaiting,onClick={
                 launchTask("Iniciando partida...") {
                     CachetaOnline.startGame(session!!,roomId!!); status="Partida iniciada."
