@@ -105,6 +105,29 @@ object CachetaEngine {
             hand.any { it.suit == c.suit && kotlin.math.abs(it.rank - c.rank) <= 2 && !it.joker } }
             .minByOrNull { it.rank } ?: hand.minBy { it.rank }
     }
+    // Sugere automaticamente até três grupos, priorizando combinações válidas.
+    fun organizeHand(hand: List<Card>): List<List<Card>> {
+        val remaining = hand.toMutableList()
+        val groups = mutableListOf<List<Card>>()
+        while (remaining.size >= 3 && groups.size < 3) {
+            var best: List<Card>? = null
+            for (size in minOf(remaining.size, 10) downTo 3) {
+                val candidate = remaining.combinations(size).firstOrNull { isMeld(it) }
+                if (candidate != null) { best = candidate; break }
+            }
+            if (best == null) break
+            groups.add(best)
+            remaining.removeAll(best.toSet())
+        }
+        while (groups.size < 3) groups.add(emptyList())
+        if (remaining.isNotEmpty()) {
+            val sorted = remaining.sortedWith(compareBy<Card>({ it.suit?.ordinal ?: 4 }, { it.rank }))
+            val target = groups.indexOfFirst { it.isEmpty() }.let { if (it < 0) 2 else it }
+            groups[target] = groups[target] + sorted
+        }
+        return groups.take(3)
+    }
+
     fun isCacheta(hand: List<Card>): Boolean = (hand.size == 9 || hand.size == 10) && canPartition(hand)
     private fun canPartition(cards: List<Card>): Boolean {
         if (cards.isEmpty()) return true
