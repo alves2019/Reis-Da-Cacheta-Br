@@ -487,6 +487,23 @@ private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Uni
     var discardBounds by remember { mutableStateOf<Rect?>(null) }
     var draggingCardId by remember { mutableIntStateOf(-1) }
     var dragPosition by remember { mutableStateOf(Offset.Zero) }
+    var secondsLeft by remember { mutableIntStateOf(15) }
+    val latestState by rememberUpdatedState(state)
+    LaunchedEffect(state.turn, state.finished) {
+        secondsLeft = 15
+        if (!state.finished && state.turn == 0) {
+            repeat(15) { tick ->
+                delay(1000)
+                secondsLeft = 14 - tick
+            }
+            val current = latestState
+            if (!current.finished && current.turn == 0) {
+                val afterDraw = if (current.mustDiscard) current else CachetaEngine.drawStock(current)
+                val card = afterDraw.players.firstOrNull()?.hand?.minByOrNull { it.rank }
+                if (card != null && afterDraw.mustDiscard) onGame(CachetaEngine.discard(afterDraw, card.id))
+            }
+        }
+    }
     Box(Modifier.fillMaxSize().background(Color(0xFF080808)).padding(horizontal=6.dp,vertical=4.dp)) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
@@ -505,6 +522,7 @@ private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Uni
                     Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.SpaceBetween) {
                         PlayerBadge("ADVERSÁRIO",opponent.hand.size,true,opponent.points)
                         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Text("TEMPO: ${secondsLeft}s",color=if(secondsLeft<=5) Color(0xFFFF5252) else Color(0xFFFFD54F),fontSize=13.sp,fontWeight=FontWeight.Black)
                             Text(state.message,color=Color.White,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
                             Row(horizontalArrangement=Arrangement.spacedBy(22.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
@@ -520,6 +538,8 @@ private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Uni
                                 }
                             }
                             if (!state.finished && state.mustDiscard && me.hand.size==10 && CachetaEngine.isCacheta(me.hand)) Button(onClick={onGame(CachetaEngine.batWithTen(state))},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE3263D),contentColor=Color.White)) { Text("BATER COM 10 CARTAS",fontWeight=FontWeight.Black) }
+                            if (!state.finished && state.mustDiscard && me.burnedRounds == 0) OutlinedButton(onClick={onGame(CachetaEngine.tryBatAcross(state))},border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFFFD54F))) { Text("BATER ATRAVESSADO",color=Color(0xFFFFD54F),fontWeight=FontWeight.Black) }
+                            if (me.burnedRounds > 0) Text("QUEIMADO: ${me.burnedRounds} RODADAS • NÃO PEGA DESCARTE",color=Color(0xFFFF8A80),fontSize=10.sp,fontWeight=FontWeight.Black)
                             if(state.finished) {
                                 Text(if(state.message.contains("VOCÊ")) "🏆 VOCÊ VENCEU!" else "RODADA ENCERRADA",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Black)
                                 if(!state.matchFinished) Button(onClick={onGame(CachetaEngine.nextRound(state))},colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE3263D),contentColor=Color.White)) { Text("PRÓXIMA RODADA") }
