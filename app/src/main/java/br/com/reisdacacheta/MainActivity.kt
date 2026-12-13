@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -468,11 +470,14 @@ private fun onlineCardLabel(card: org.json.JSONObject): String {
     return (ranks.getOrNull(card.optInt("rank")) ?: "?") + (suits.getOrNull(card.optInt("suit")) ?: "")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Unit) {
     val me=state.players[0]
     val opponent=state.players[1]
-    Box(Modifier.fillMaxSize().background(Color(0xFF080808)).padding(horizontal=10.dp,vertical=8.dp)) {
+    var activeSpace by remember { mutableIntStateOf(0) }
+    var spaces by remember { mutableStateOf(List(3) { emptyList<Card>() }) }
+    Box(Modifier.fillMaxSize().background(Color(0xFF080808)).padding(horizontal=6.dp,vertical=4.dp)) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                 Column { Text("REIS DA CACHETA",color=Color.White,fontWeight=FontWeight.Black,fontSize=18.sp); Text("MESA DE JOGO",color=Color.LightGray,fontSize=9.sp,fontWeight=FontWeight.Bold) }
@@ -514,11 +519,33 @@ private fun GameTable(state: GameState, onGame:(GameState)->Unit, onExit:()->Uni
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) { Text("SUAS CARTAS",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Black); Text(me.hand.size.toString()+" CARTAS",color=Color(0xFFFFDDE1),fontSize=10.sp,fontWeight=FontWeight.Bold) }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Text("ORGANIZE SUAS CARTAS • 3 ESPAÇOS",color=Color.White,fontSize=12.sp,fontWeight=FontWeight.Black)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                spaces.forEachIndexed { index, group ->
+                    Column(Modifier.weight(1f).height(66.dp).background(if(activeSpace==index) Color(0xFF54101A) else Color(0xFF202020),RoundedCornerShape(8.dp)).border(1.dp,if(activeSpace==index) Color(0xFFE3263D) else Color.DarkGray,RoundedCornerShape(8.dp)).clickable { activeSpace=index }.padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                        Text("ESPAÇO ${index+1}",color=Color(0xFFFFDDE1),fontSize=9.sp,fontWeight=FontWeight.Black)
+                        Text(if(group.isEmpty()) "Toque para usar" else group.joinToString("  ") { it.label },color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=2)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
+                TextButton(onClick={ spaces=List(3){emptyList<Card>()} }) { Text("LIMPAR ESPAÇOS",color=Color(0xFFFFDDE1),fontSize=10.sp) }
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                Text(if(state.mustDiscard) "TOQUE NA CARTA PARA DESCARTAR" else "TOQUE PARA SEPARAR AS COMBINAÇÕES",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Black)
+                Text(me.hand.size.toString()+" CARTAS",color=Color(0xFFFFDDE1),fontSize=10.sp,fontWeight=FontWeight.Bold)
+            }
+            FlowRow(Modifier.fillMaxWidth().padding(top=3.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp),maxItemsInEachRow=6) {
                 me.hand.sortedWith(compareBy<Card>({it.suit?.ordinal ?: 4},{it.rank})).forEach { card ->
                     val enabled=state.mustDiscard && !state.finished
-                    Box(Modifier.width(48.dp).height(73.dp).background(Color.White,RoundedCornerShape(7.dp)).border(1.dp,Color.LightGray,RoundedCornerShape(7.dp)).clickable(enabled=enabled) { onGame(CachetaEngine.discard(state,card.id)) }.padding(4.dp),contentAlignment=Alignment.Center) { Text(card.label,color=if(card.red) Color(0xFFC62845) else Color(0xFF171717),fontSize=15.sp,fontWeight=FontWeight.Black) }
+                    Box(Modifier.width(54.dp).height(70.dp).background(Color.White,RoundedCornerShape(7.dp)).border(1.dp,if(spaces.any { group -> group.any { it.id==card.id } }) Color(0xFFE3263D) else Color.LightGray,RoundedCornerShape(7.dp)).clickable {
+                        if(enabled) onGame(CachetaEngine.discard(state,card.id))
+                        else spaces=spaces.mapIndexed { index, group ->
+                            if(index!=activeSpace) group else if(group.any { it.id==card.id }) group.filterNot { it.id==card.id } else group+card
+                        }
+                    }.padding(3.dp),contentAlignment=Alignment.Center) {
+                        Text(card.label,color=if(card.red) Color(0xFFC62845) else Color(0xFF171717),fontSize=17.sp,fontWeight=FontWeight.Black)
+                    }
                 }
             }
         }
