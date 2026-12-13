@@ -105,8 +105,11 @@ begin
   if v_player_count < 2 then raise exception 'minimum_two_players'; end if;
   if v_player_count > v_room.max_players or v_player_count > 10 then raise exception 'room_full'; end if;
   select min(seat) into v_first_seat from public.room_players where room_id=p_room_id;
-  if exists(select 1 from public.room_players where room_id=p_room_id and not ready and user_id<>p_actor) then
-    raise exception 'players_not_ready';
+  -- Start once at least half of the room capacity has explicitly readied.
+  -- This matches the Android countdown and does not require every seat to fill.
+  if (select count(*) from public.room_players where room_id=p_room_id and ready)
+      < ceil(v_room.max_players::numeric / 2)::integer then
+    raise exception 'not_enough_ready_players';
   end if;
 
   select jsonb_agg(card order by random()) into v_deck
