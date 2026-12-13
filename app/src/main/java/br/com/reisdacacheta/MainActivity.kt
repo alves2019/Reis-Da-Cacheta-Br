@@ -388,8 +388,18 @@ private fun OnlinePanel() {
                 }
                 val isPlaying = state.optString("phase") == "playing"
                 val myTurn = isPlaying && state.optInt("turnSeat", -1) == mySeat
-                Text(if (!isPlaying) "PARTIDA PAUSADA OU ENCERRADA" else if (myTurn) "É SUA VEZ" else "AGUARDANDO SUA VEZ", color=if (myTurn) Gold else Cream, fontWeight=FontWeight.Bold)
                 val hand=state.optJSONArray("myHand")
+                val discard=state.optJSONArray("discard")
+                OnlineTableView(
+                    players=lobbyPlayers,
+                    myUserId=session?.userId,
+                    mySeat=mySeat,
+                    turnSeat=state.optInt("turnSeat", -1),
+                    myHandCount=hand?.length() ?: 0,
+                    stockCount=state.optJSONArray("stock")?.length() ?: 0,
+                    discardLabel=discard?.optJSONObject((discard.length()-1).coerceAtLeast(0))?.let { onlineCardLabel(it) } ?: "—"
+                )
+                Text(if (!isPlaying) "PARTIDA PAUSADA OU ENCERRADA" else if (myTurn) "É SUA VEZ" else "AGUARDANDO SUA VEZ", color=if (myTurn) Gold else Cream, fontWeight=FontWeight.Bold)
                 val discard=state.optJSONArray("discard")
                 Text("Sua mão: "+(hand?.length() ?: 0)+" cartas • Monte: "+(state.optJSONArray("stock")?.length() ?: 0),color=Cream,fontSize=12.sp)
                 val scores = state.optJSONObject("scores")
@@ -475,6 +485,75 @@ private fun onlineCardLabel(card: org.json.JSONObject): String {
     val ranks=listOf("","A","2","3","4","5","6","7","8","9","10","J","Q","K")
     val suits=listOf("","♠","♥","♦","♣")
     return (ranks.getOrNull(card.optInt("rank")) ?: "?") + (suits.getOrNull(card.optInt("suit")) ?: "")
+}
+
+@Composable
+private fun OnlineTableView(
+    players: org.json.JSONArray?,
+    myUserId: String?,
+    mySeat: Int,
+    turnSeat: Int,
+    myHandCount: Int,
+    stockCount: Int,
+    discardLabel: String
+) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(310.dp)
+            .background(Color(0xFF080B12), RoundedCornerShape(18.dp))
+            .padding(5.dp),
+        contentAlignment=Alignment.Center
+    ) {
+        Box(
+            Modifier.fillMaxWidth(.94f).height(222.dp)
+                .background(Color(0xFF075B35), RoundedCornerShape(50))
+                .border(7.dp, Color(0xFF18251E), RoundedCornerShape(50))
+                .border(1.dp, Color(0xFF2EB875), RoundedCornerShape(50)),
+            contentAlignment=Alignment.Center
+        ) {
+            Row(horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically) {
+                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                    Box(Modifier.size(42.dp,58.dp).background(Color(0xFF9D1827),RoundedCornerShape(6.dp)).border(2.dp,Color.White,RoundedCornerShape(6.dp)),contentAlignment=Alignment.Center) {
+                        Text("♠",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Black)
+                    }
+                    Text("MONTE $stockCount",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold)
+                }
+                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                    Box(Modifier.size(42.dp,58.dp).background(Color.White,RoundedCornerShape(6.dp)).border(2.dp,Color(0xFFE3263D),RoundedCornerShape(6.dp)),contentAlignment=Alignment.Center) {
+                        Text(discardLabel,color=if(discardLabel.contains("♥") || discardLabel.contains("♦")) Color(0xFFC62845) else Color(0xFF171717),fontSize=13.sp,fontWeight=FontWeight.Black)
+                    }
+                    Text("DESCARTE",color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Bold)
+                }
+            }
+            Text("REIS DA CACHETA",Modifier.align(Alignment.BottomCenter).padding(bottom=18.dp),color=Color.White.copy(alpha=.28f),fontSize=10.sp,fontWeight=FontWeight.Black)
+        }
+        val playerCount=players?.length() ?: 0
+        for(index in 0 until playerCount) {
+            val player=players?.optJSONObject(index) ?: continue
+            val seat=player.optInt("seat",-1)
+            if(seat !in 0..9) continue
+            val relative=if(mySeat>=0) (seat-mySeat+10)%10 else seat
+            val angle=Math.PI/2.0 + relative*(2.0*Math.PI/10.0)
+            val x=maxWidth*.5f + maxWidth*.36f*kotlin.math.cos(angle).toFloat() - 34.dp
+            val y=132.dp + 92.dp*kotlin.math.sin(angle).toFloat() - 25.dp
+            val userId=player.optString("userId","Jogador")
+            val isMe=userId==myUserId
+            val active=seat==turnSeat
+            Column(
+                Modifier.offset(x=x,y=y).width(68.dp)
+                    .background(if(active) Color(0xFF263D2E) else Color(0xFF151922),RoundedCornerShape(10.dp))
+                    .border(if(active) 2.dp else 1.dp,if(active) Color(0xFFFFD54F) else Color(0xFF667080),RoundedCornerShape(10.dp))
+                    .padding(vertical=4.dp,horizontal=3.dp),
+                horizontalAlignment=Alignment.CenterHorizontally
+            ) {
+                Box(Modifier.size(27.dp).background(if(isMe) Color(0xFFE3263D) else Color(0xFF263B69),RoundedCornerShape(50)),contentAlignment=Alignment.Center) {
+                    Text(if(isMe) "♛" else "●",color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Black)
+                }
+                Text(if(isMe) "VOCÊ" else "LUGAR " + (seat+1),color=Color.White,fontSize=8.sp,fontWeight=FontWeight.Black,maxLines=1)
+                Text(if(active) "SUA VEZ" else if(player.optBoolean("ready")) "PRONTO" else "AGUARDA",color=if(active) Color(0xFFFFD54F) else Color(0xFFD0D5DD),fontSize=7.sp,fontWeight=FontWeight.Bold,maxLines=1)
+            }
+        }
+        Text("$myHandCount CARTAS",Modifier.align(Alignment.BottomCenter).padding(bottom=2.dp),color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Black)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
