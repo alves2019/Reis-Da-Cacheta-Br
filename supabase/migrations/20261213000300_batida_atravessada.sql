@@ -45,10 +45,13 @@ begin
   end if;
 
   if public.cacheta_is_valid_hand(v_hand) then
-    return public.cacheta_bat_ten(p_room_id,p_actor);
+    return public.cacheta_bat_ten(p_room_id,p_actor) || jsonb_build_object('valid',true,'burnedRounds',0);
   end if;
 
-  v_burn_map:=jsonb_set(v_burn_map,array[p_actor::text],to_jsonb(3),true);
+  -- Keep an internal value of four because the first next_round call closes the
+  -- round in which the failed attempt occurred. This leaves three full future
+  -- rounds restricted from the discard pile.
+  v_burn_map:=jsonb_set(v_burn_map,array[p_actor::text],to_jsonb(4),true);
   update public.game_sessions
     set state=jsonb_set(state,'{burnedRounds}',v_burn_map,true),
         revision=revision+1,
