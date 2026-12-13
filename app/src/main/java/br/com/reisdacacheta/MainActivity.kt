@@ -453,13 +453,23 @@ private fun OnlinePanel() {
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         for(i in 0 until hand.length()) {
                             val card=hand.optJSONObject(i) ?: continue
-                            OutlinedButton(enabled=!busy && myTurn,onClick={
-                                launchTask("Descartando carta...") {
-                                    CachetaOnline.gameAction(session!!,roomId!!,"discard",card.optInt("id",-1))
-                                    onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
-                                    status="Descarte realizado."
-                                }
-                            }) { Text(onlineCardLabel(card)) }
+                            val label=onlineCardLabel(card)
+                            val red=label.contains("♥") || label.contains("♦")
+                            Box(
+                                Modifier.width(48.dp).height(68.dp)
+                                    .background(if(myTurn && !busy) Color.White else Color(0xFFE1E1E1),RoundedCornerShape(7.dp))
+                                    .border(1.dp,if(myTurn && !busy) Gold else Color.LightGray,RoundedCornerShape(7.dp))
+                                    .clickable(enabled=!busy && myTurn) {
+                                        launchTask("Descartando carta...") {
+                                            CachetaOnline.gameAction(session!!,roomId!!,"discard",card.optInt("id",-1))
+                                            onlineState=CachetaOnline.myState(session!!,roomId!!).optJSONObject("state")
+                                            status="Descarte realizado."
+                                        }
+                                    }.padding(4.dp),
+                                contentAlignment=Alignment.Center
+                            ) {
+                                Text(label,color=if(red) Color(0xFFC62845) else Color(0xFF171717),fontSize=16.sp,fontWeight=FontWeight.Black)
+                            }
                         }
                     }
                 }
