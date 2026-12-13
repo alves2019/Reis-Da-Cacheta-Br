@@ -140,28 +140,33 @@ private fun OnlinePanel() {
         }
     }
 
-    // Mantém lobby e partida sincronizados sem exigir que o jogador aperte atualizar.
+    // Atualiza lobby e clubes automaticamente e sincroniza partidas em andamento.
     LaunchedEffect(session, roomId) {
-        while (session != null && roomId != null) {
-            delay(2500)
+        while (session != null) {
             if (!busy) {
                 try {
-                    val currentSession = session ?: continue
-                    val currentRoom = roomId ?: continue
-                    val latestLobby = CachetaOnline.roomState(currentSession, currentRoom)
-                    lobbyState = latestLobby
-                    roomCode = latestLobby.optJSONObject("room")?.optString("code")?.takeIf { it.isNotBlank() }
-                    chatMessages = CachetaOnline.listChat(currentSession, roomId = currentRoom)
-                        .optJSONArray("messages") ?: org.json.JSONArray()
-                    val roomStatus = latestLobby.optJSONObject("room")?.optString("status")
-                    if (roomStatus == "playing" || roomStatus == "finished") {
-                        val latestGame = CachetaOnline.myState(currentSession, currentRoom).optJSONObject("state")
-                        if (latestGame != null) onlineState = latestGame
+                    val currentSession = session ?: break
+                    val currentRoom = roomId
+                    if (currentRoom == null) {
+                        roomsList = CachetaOnline.listRooms(currentSession).optJSONArray("rooms") ?: org.json.JSONArray()
+                        clubsList = CachetaOnline.listClubs(currentSession).optJSONArray("clubs") ?: org.json.JSONArray()
+                    } else {
+                        val latestLobby = CachetaOnline.roomState(currentSession, currentRoom)
+                        lobbyState = latestLobby
+                        roomCode = latestLobby.optJSONObject("room")?.optString("code")?.takeIf { it.isNotBlank() }
+                        chatMessages = CachetaOnline.listChat(currentSession, roomId = currentRoom)
+                            .optJSONArray("messages") ?: org.json.JSONArray()
+                        val roomStatus = latestLobby.optJSONObject("room")?.optString("status")
+                        if (roomStatus == "playing" || roomStatus == "finished") {
+                            val latestGame = CachetaOnline.myState(currentSession, currentRoom).optJSONObject("state")
+                            if (latestGame != null) onlineState = latestGame
+                        }
                     }
                 } catch (_: Exception) {
-                    // Falhas transitórias não encerram a sala; a próxima tentativa reconecta.
+                    // Erros transitórios não encerram a tela; a próxima tentativa tenta novamente.
                 }
             }
+            delay(if (roomId == null) 5000 else 2500)
         }
     }
     Column(Modifier.fillMaxWidth().background(Table, RoundedCornerShape(16.dp)).padding(16.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
