@@ -2,10 +2,6 @@ name: Deploy Supabase backend
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - dev/reis-cacheta-autonomous
-
 jobs:
   deploy:
     runs-on: ubuntu-latest
